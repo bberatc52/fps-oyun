@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='5' fill='none' stroke='orange' stroke-width='2'/></svg>">
+<title>Untitled First Person Shooter Game</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#141922;font-family:"Segoe UI",system-ui,sans-serif;color:#e8eef5;user-select:none}
+  canvas{display:block}
+  .hidden{display:none!important}
+
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000}
+  .panel{position:absolute;background:rgba(10,14,20,.6);border-radius:6px;padding:8px 14px}
+  .lbl{font-size:10px;letter-spacing:3px;opacity:.65}
+  .num{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  #top{left:50%;top:12px;transform:translateX(-50%);display:flex;gap:30px;text-align:center;white-space:nowrap}
+  #vitals{left:18px;bottom:18px;width:220px}
+  .bar{height:8px;background:rgba(255,255,255,.14);border-radius:4px;overflow:hidden;margin-top:4px}
+  .bar i{display:block;height:100%;width:100%;background:#ff6b4f}
+  #ammo{right:18px;bottom:18px;text-align:right;min-width:190px}
+  #ammo small{font-size:16px;opacity:.6}
+  #cross{position:absolute;left:50%;top:50%}
+  #cross i,#cross b,.xh i,.xh b{position:absolute}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}.screen .tabs button{margin:0;padding:9px 4px;font-size:12px}
+  .screen .tabs button.on{background:#e6ebf1;color:#20252c}
+  #xPrev{position:relative;height:110px;margin-bottom:6px;background:linear-gradient(135deg,#5b6b80,#2b3448 55%,#8b7a62)}
+  #xPrev .xh{position:absolute;left:50%;top:50%}
+  .note{font-size:12px;opacity:.7;margin-top:10px}
+  #hit{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px;opacity:0;color:#fff;font:700 26px/24px sans-serif;text-align:center}
+  #msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:36px;font-weight:800;letter-spacing:6px}
+  #tip{position:absolute;left:0;right:0;top:60%;text-align:center;font-size:14px;letter-spacing:2px;color:#ffd27a}
+  #dmg{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 120px 30px rgba(210,0,10,.85)}
+  #dir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+  #dir i{position:absolute;left:-34px;top:-110px;width:68px;height:10px;border-top:5px solid #ff3b3b;border-radius:50%}
+  #fps{position:absolute;right:10px;top:8px;font-size:12px;opacity:.7}
+
+  /* Menüler */
+  .screen{position:fixed;inset:0;display:flex;z-index:5;padding:20px;overflow:auto}
+  .box{margin:auto;width:min(420px,100%);text-align:center}
+  h1{font-size:clamp(28px,6vw,46px);letter-spacing:6px;font-weight:900}
+  h2{font-size:24px;letter-spacing:5px;margin-bottom:14px}
+  .sub{opacity:.7;margin:6px 0 22px;letter-spacing:4px}
+  button{display:block;width:100%;margin-top:10px;padding:13px;font-family:inherit;font-size:15px;font-weight:800;letter-spacing:3px;border:1px solid rgba(160,200,255,.25);border-radius:5px;background:#1c2431;color:#e8eef5;cursor:pointer}
+  button:hover:not(:disabled){background:#2a3547}
+  button.main{background:#ff9b3d;border-color:#ff9b3d;color:#160c02}
+  button.main:hover:not(:disabled){background:#ffb56b}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;text-align:left}
+  .row select,.row input[type=range]{width:170px}
+  select{background:#1c2431;color:#e8eef5;border:1px solid rgba(160,200,255,.25);border-radius:4px;padding:5px}
+  .keys{display:grid;grid-template-columns:auto auto;gap:8px 18px;text-align:left;justify-content:center;font-size:14px;margin-bottom:10px}
+  .keys b{color:#7fe3ff;text-align:right}
+  #loadErr{color:#ff8a8a;margin-top:12px}
+#buy,#chat,#scope,#timer{position:fixed;font-family:sans-serif;color:#fff}
+#buy{inset:0;display:flex;padding:14px;overflow:auto;z-index:6;background:rgba(10,12,13,.9);backdrop-filter:blur(6px);font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif}
+.screen{background:linear-gradient(#ffffff12 1px,#0000 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff12 1px,#0000 1px) 0 0/28px 28px,rgba(60,66,74,.62);backdrop-filter:blur(4px)}
+.screen button,.screen select{background:#aeb8c41f;border-color:#dfe6ee66;border-radius:0}
+.screen button.main{background:#e6ebf1;color:#20252c}h1,h2{color:#eef2f6}
+#buy .wrap{margin:auto;width:min(1500px,100%)}
+#buy .top{display:flex;justify-content:center;align-items:center;gap:24px;margin-bottom:22px;position:relative;font-size:26px;font-weight:700}
+#buy .top span{padding:4px 30px;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);background:#55595c}
+#buy .top .me{background:#2f7565}#buy .top .foe{background:#8c3440}
+#buy .x{position:absolute;right:0;width:44px;font-size:22px;text-align:center}
+#buy .main{display:grid;grid-template-columns:250px 1fr 300px;gap:30px;align-items:start}
+#buy .box,#buy aside{background:#ffffff12;padding:12px}
+#buy .box svg{width:45%;display:inline-block;margin:6px 4% 0 0}
+#buy .money{font-size:26px;font-weight:700;text-align:right}#buy .muted{color:#9aa3a8;font-size:13px;margin-top:8px}
+#buy .cols{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;height:min(620px,64vh);min-height:460px}
+#buy section{display:flex;flex-direction:column;gap:6px;min-height:0}
+#buy h4{font-size:12px;text-align:center;padding:6px 0;text-transform:none}#buy section.pick h4{color:#4fe0bb}
+#buy button{margin:0;padding:8px 10px;letter-spacing:0;font-weight:600;background:#ffffff14;border:2px solid transparent;border-radius:0;color:#fff;font-family:inherit}
+#buy .item{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;position:relative;line-height:1.25;font-size:14px}
+#buy .item svg{flex:1;min-height:0;width:100%}
+#buy .item kbd{position:absolute;left:7px;top:5px;font-family:inherit;font-size:11px;opacity:.5}
+#buy button:hover:enabled,#buy button:focus-visible{border-color:#cfd4d6;background:#ffffff30}
+#buy button:disabled{opacity:.35}
+#buy button.have{opacity:1;border-color:#7ff0d0;background:linear-gradient(#24433c,#3f8270)}
+#buy svg{fill:#d5dadd;stroke:#eef2f4;stroke-width:.8;stroke-linejoin:round}#buy svg .ln{fill:none;stroke:#30363a}
+#buy footer{display:flex;gap:8px;margin-top:14px;border-top:1px solid #ffffff40;padding-top:14px}
+#buy footer button{flex:1;height:96px}#buy footer svg{height:48px;margin:auto;display:block}
+#buy h5{font-size:18px;border-bottom:1px solid #ffffff30;padding-bottom:8px}
+#buy .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#buy .stats div{border:1px solid #ffffff30;text-align:center;font-size:11px;padding-top:6px;color:#aab2b6}
+#buy .stats b{display:block;font-size:20px;color:#fff;margin:4px 0}#buy .stats i{display:block;height:4px;background:#35d6ae}
+#buy table{width:100%;border-collapse:collapse;font-size:13px}#buy td{padding:4px}#buy td+td{text-align:center;background:#ffffff12;font-weight:700}
+@media(max-width:1100px){#buy .main{grid-template-columns:1fr}#buy .me-panel{display:none}}
+@media(max-width:620px){#buy .cols{grid-template-columns:repeat(2,1fr);height:auto}#buy .item{min-height:96px}}
+#timer{top:96px;width:100%;text-align:center;font-weight:700;pointer-events:none;text-shadow:0 1px 3px #000}
+#chat{left:18px;bottom:110px;width:min(360px,80vw);font-size:14px;text-shadow:0 1px 2px #000;z-index:4;pointer-events:none}
+#cin{width:100%;background:#000a;color:#fff;border:1px solid #6fd0ff;padding:6px;pointer-events:auto}
+#scope{inset:0;pointer-events:none;background:linear-gradient(#000,#000) 50%/1px 100% no-repeat,linear-gradient(#000,#000) 50%/100% 1px no-repeat,radial-gradient(circle,#0000 34vmin,#000 34.5vmin)}
+#buy[hidden],#cin[hidden],#scope[hidden]{display:none}
+  #feed{position:absolute;right:16px;top:70px;text-align:right;font:700 14px sans-serif}
+  #feed div{background:rgba(0,0,0,.6);padding:6px 10px;margin-bottom:4px;border-radius:4px;animation:fade 4s forwards}
+  .dn{position:absolute;transform:translate(-50%,-50%);font:800 18px sans-serif;color:#fff;animation:rise .8s forwards}
+  .dn.head{color:#ffd040;font-size:26px}.dn.me{color:#ff5a5a}
+  .hs{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border:3px solid #ffd040;border-radius:50%;animation:ring .4s forwards}
+  @keyframes rise{to{opacity:0;margin-top:-50px}} @keyframes ring{from{transform:scale(.3)}to{transform:scale(1.8);opacity:0}} @keyframes fade{80%{opacity:1}to{opacity:0}}
+  #stats{display:grid;grid-template-columns:1fr auto;gap:6px 24px;margin:0 0 16px;text-align:left}#stats b{text-align:right}
+</style>
+</head>
+<body>
+
+<div id="hud" class="hidden">
+  <div id="haze" style="position:fixed;inset:0;background:#9aa0a3;opacity:0;pointer-events:none"></div><div id="white" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none"></div><div id="nades" style="position:fixed;right:20px;bottom:130px;color:#fff;font:700 14px sans-serif;text-shadow:0 1px 3px #000"></div><div id="dmg"></div><div id="fx"></div><div id="feed"></div>
+  <div id="top" class="panel">
+    <div><div class="lbl">SEN</div><div class="num" id="myScore" style="color:#6fd0ff">0</div></div>
+    <div><div class="lbl" id="limitLbl">HEDEF 5</div><div class="num" id="round">TUR 1</div></div>
+    <div><div class="lbl">RAKİP</div><div class="num" id="foeScore" style="color:#ff7a59">0</div></div>
+  </div>
+  <div id="vitals" class="panel">
+    <div class="lbl">SAĞLIK <span id="hpTxt">100</span></div><div class="bar"><i id="hpBar"></i></div>
+  </div>
+  <div id="ammo" class="panel">
+    <div class="lbl" id="wname"></div>
+    <div class="num"><span id="mag">30</span> <small>/ <span id="res">120</span></small></div>
+  </div>
+  <div id="cross"><i class="h"></i><i class="h"></i><i class="v"></i><i class="v"></i></div>
+  <div id="hit">✕</div>
+  <div id="dir"><i></i></div>
+  <div id="msg"></div>
+  <div id="tip"></div>
+  <div id="fps"></div>
+</div>
+
+<div id="scope" hidden></div><div id="timer"></div>
+<div id="chat"><div id="log"></div><input id="cin" maxlength="80" autocomplete="off" hidden></div>
+<div id="buy" hidden></div>
+<!-- Ana menü -->
+<div id="mMain" class="screen"><div class="box">
+  <h1 style="font-size:clamp(22px,5vw,38px);line-height:1.2">UNTITLED FIRST PERSON SHOOTER GAME</h1>
+  <p class="sub">1 v 1</p>
+  <button class="main" data-go="mBot" id="botBtn" disabled>YÜKLENİYOR…</button>
+  <button disabled>ÇOK OYUNCULU · YAKINDA</button>
+  <button data-go="mSet">AYARLAR</button>
+  <button data-go="mKeys">KONTROLLER</button>
+  <p id="loadErr"></p>
+</div></div>
+
+<!-- Bot maçı -->
+<div id="mBot" class="screen hidden"><div class="box">
+  <h2>BOTA KARŞI</h2>
+  <label class="row">Zorluk
+    <select id="sDiff"><option value="easy">Kolay</option><option value="normal">Normal</option><option value="hard">Zor</option></select></label>
+  <label class="row">Bot kişiliği <select id="sPers"><option value="random">Rastgele</option><option value="agresif">Agresif</option><option value="savunmaci">Savunmacı</option><option value="taktik">Taktiksel</option></select>
+  </label>
+  <label class="row">Kazanmak için tur
+    <select id="sLimit"><option value="3">3</option><option value="5">5</option><option value="10">10</option></select>
+  </label>
+  <button class="main" id="startBtn">MAÇI BAŞLAT</button>
+  <button data-go="mMain">GERİ</button>
+</div></div>
+
+<!-- Ayarlar -->
+<div id="mSet" class="screen hidden"><div class="box">
+  <h2>AYARLAR</h2>
+  <div class="tabs"><button type="button" data-tab="tGen" class="on">GENEL</button><button type="button" data-tab="tGfx">GRAFİK</button><button type="button" data-tab="tMatch">MAÇ</button><button type="button" data-tab="tCross">NİŞANGÂH</button></div>
+  <div id="tGen">
+  <label class="row">Fare hassasiyeti <input type="range" id="sSens" min="0.3" max="2.5" step="0.1"></label>
+  <label class="row">Ses seviyesi <input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+  <label class="row">Müzik seviyesi <input type="range" id="sMus" min="0" max="1" step="0.05"></label>
+  <label class="row">Ortam sesi <input type="range" id="sAmb" min="0" max="1" step="0.05"></label>
+    <label class="row">Nişan alırken hassasiyet <input type="range" id="sAds" min="0.3" max="1.5" step="0.05"></label>
+    <label class="row">Hasar efekti şiddeti <input type="range" id="sFlash" min="0" max="1" step="0.1"></label>
+    <label class="row">Yürüme sallanması <input type="range" id="sBob" min="0" max="2" step="0.1"></label>
+    <label class="row">Nefes hareketi <input type="range" id="sBreath" min="0" max="2" step="0.1"></label>
+    <label class="row">İsabet işareti <input type="checkbox" id="sHit"></label>
+  </div>
+  <div id="tGfx" class="hidden">
+  <label class="row">Görüş alanı <input type="range" id="sFov" min="65" max="95" step="1"></label>
+  <label class="row">Çözünürlük
+    <select id="sRes"><option value="0.65">Düşük (en hızlı)</option><option value="1">Normal</option><option value="1.5">Yüksek</option></select>
+  </label>
+  <label class="row">FPS sınırı
+    <select id="sCap"><option value="30">30</option><option value="60">60</option><option value="0">Sınırsız</option></select>
+  </label>
+  <label class="row">Gölgeler <input type="checkbox" id="sShadow"></label>
+  <label class="row">FPS göster <input type="checkbox" id="sFps"></label>
+    <label class="row">Parlaklık <input type="range" id="sBright" min="0.6" max="1.5" step="0.05"></label>
+    <label class="row">Gölge kalitesi
+      <select id="sShadowQ"><option value="1024">Düşük</option><option value="2048">Orta</option><option value="4096">Yüksek</option></select>
+    </label>
+    <label class="row">Görüş mesafesi (sis)
+      <select id="sFog"><option value="near">Sisli</option><option value="normal">Normal</option><option value="far">Berrak</option></select>
+    </label>
+    <label class="row">Kontrast <input type="range" id="sContrast" min="0.6" max="1.5" step="0.05"></label>
+    <label class="row">Renk canlılığı <input type="range" id="sSat" min="0.6" max="1.5" step="0.05"></label>
+    <label class="row">Namlu alevi <input type="checkbox" id="sMuzzle"></label>
+    <label class="row">Mermi izleri <input type="checkbox" id="sTracer"></label>
+    <label class="row">Kıvılcımlar <input type="checkbox" id="sSpark"></label>
+    <label class="row">Boş kovanlar <input type="checkbox" id="sShell"></label>
+  </div>
+  <div id="tMatch" class="hidden">
+    <label class="row">Başlangıç parası
+      <select id="sMoney"><option value="800">800</option><option value="3000">3000</option><option value="9000">9000</option></select>
+    </label>
+    <label class="row">Satın alma süresi
+      <select id="sBuyT"><option value="5">5 sn</option><option value="15">15 sn</option><option value="30">30 sn</option></select>
+    </label>
+    <label class="row">Senin canın
+      <select id="sMyHp"><option value="50">50</option><option value="100">100</option><option value="200">200</option></select>
+    </label>
+    <label class="row">Botun canı
+      <select id="sFoeHp"><option value="50">50</option><option value="100">100</option><option value="200">200</option></select>
+    </label>
+    <p class="note">Can ve satın alma süresi sonraki turda, başlangıç parası yeni maçta geçerli olur.</p>
+  </div>
+  <div id="tCross" class="hidden">
+    <div id="xPrev"><div class="xh"><i class="h"></i><i class="h"></i><i class="v"></i><i class="v"></i><b></b></div></div>
+    <label class="row">Stil
+      <select id="sXStyle"><option value="cross">Artı</option><option value="t">T şekli</option><option value="dot">Sadece nokta</option></select>
+    </label>
+    <label class="row">Renk <input type="color" id="sXColor"></label>
+    <label class="row">Çizgi uzunluğu <input type="range" id="sXLen" min="2" max="20" step="1"></label>
+    <label class="row">Kalınlık <input type="range" id="sXThick" min="1" max="6" step="1"></label>
+    <label class="row">Orta boşluk <input type="range" id="sXGap" min="0" max="20" step="1"></label>
+    <label class="row">Görünürlük <input type="range" id="sXAlpha" min="0.2" max="1" step="0.05"></label>
+    <label class="row">Siyah dış çizgi <input type="checkbox" id="sXOut"></label>
+    <label class="row">Orta nokta <input type="checkbox" id="sXDot"></label>
+    <label class="row">Hareket ve ateşte açılsın <input type="checkbox" id="sXDyn"></label>
+    <button type="button" id="xReset">NİŞANGÂHI SIFIRLA</button>
+  </div>
+  <button id="setBack">GERİ</button>
+</div></div>
+
+<!-- Kontroller -->
+<div id="mKeys" class="screen hidden"><div class="box">
+  <h2>KONTROLLER</h2>
+  <div class="keys">
+    <b>W A S D</b><span>Hareket</span>
+    <b>Shift</b><span>Koşma</span>
+    <b>Space</b><span>Zıplama</span>
+    <b>Fare / Sol tık</b><span>Bakış / Ateş</span>
+    <b>Sağ tık</b><span>Nişan al</span>
+    <b>C (basılı)</b><span>Eğilme</span>
+    <b>Koşarken C</b><span>Kayma (Space ile zıplayıp çık)</span>
+    <b>Q / Tekerlek</b><span>Silah değiştir</span>
+    <b>R</b><span>Şarjör doldur</span>
+    <b>G</b><span>Basılı tut: nişan al, bırak: at</span>
+    <b>4</b><span>Bomba değiştir</span>
+    <b>1 / 2 / 3</b><span>Ana silah / Tabanca / Bıçak</span>
+    <b>Bıçakla sağ tık</b><span>Ağır saplama</span>
+    <b>L</b><span>Fare kilidini aç / kapat</span>
+    <b>B</b><span>Satın alma menüsü (1–6 ve sıra; Z zırh, X geri al)</span>
+    <b>Enter veya /</b><span>Sohbet / komut</span>
+    <b>Esc veya P</b><span>Duraklat (P: devam et)</span>
+  </div>
+  <button id="keysBack">GERİ</button>
+</div></div>
+
+<div id="mPause" class="screen hidden"><div class="box">
+  <h2>DURAKLATILDI</h2>
+  <button class="main" id="resumeBtn">DEVAM ET</button>
+  <button data-go="mSet">AYARLAR</button>
+  <button data-go="mKeys">KONTROLLER</button>
+  <p class="note" id="lockMsg"></p>
+  <button class="toMenu">ANA MENÜ</button>
+</div></div>
+
+<div id="mEnd" class="screen hidden"><div class="box">
+  <h1 id="endTitle"></h1>
+  <p class="sub" id="summary"></p><div id="stats"></div>
+  <button class="main" id="againBtn">TEKRAR OYNA</button>
+  <button class="toMenu">ANA MENÜ</button>
+</div></div>
+
+<script>
+  setTimeout(()=>{ if(!window.__ready) document.getElementById('loadErr').textContent='Oyun başlatılamadı. İnternet bağlantınızı ve tarayıcınızın WebGL desteğini kontrol edip sayfayı yenileyin.'; },10000);
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const WSS_URL = "wss://fps-relay-ygrd.onrender.com";
+
+const $ = id => document.getElementById(id);
+const rand = (a,b) => a + Math.random()*(b-a);
+const clamp = THREE.MathUtils.clamp;
+const V3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const HALF = 32, SPAWN = 28, BZ = 22;
+
+/* ===================== AYARLAR ===================== */
+const settings = {diff:'normal', pers:'random', limit:'5', sens:1, vol:.6, music:.5, amb:.6, fov:75,  res:'0.65', cap:'0', shadow:true, fps:true,
+  bright:1, contrast:1, sat:1, shadowQ:'2048', fog:'near', muzzle:true, tracer:true, sparks:true, shells:true, flash:1, hitmark:true, bob:1, breath:1, adsSens:1, money:'800', buyTime:'15', myHp:'100', foeHp:'100',
+  xColor:'#eafcff', xStyle:'cross', xLen:8, xThick:2, xGap:4, xAlpha:1, xOutline:true, xDot:false, xDyn:true};
+try{ Object.assign(settings, JSON.parse(localStorage.getItem('yikinti1v1')||'{}')); if(!settings.v2){ settings.cap='0'; settings.v2=1; } }catch(e){}
+// tek grafik ayarı: eski kayıtlar bir kez Düşük değerlerine döner
+if(!settings.v4) Object.assign(settings,{res:'1',shadow:true,shadowQ:'2048',muzzle:true,tracer:true,sparks:true,shells:true,v4:1});
+// yeni varsayılan grafik ayarları eski kayıtlara bir kez uygulanır
+if(!settings.v5) Object.assign(settings,{fov:75,res:'0.65',cap:'0',shadow:true,fps:true,bright:1,shadowQ:'2048',fog:'near',contrast:1,sat:1,muzzle:true,tracer:true,sparks:true,shells:true,v5:1});
+const saveSettings = () => { try{ localStorage.setItem('yikinti1v1', JSON.stringify(settings)); }catch(e){} };
+
+/* ===================== RENDERER / SAHNE ===================== */
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.autoClear = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;          // harita sabit: gölge yalnızca bir kez hesaplanır
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2b3448);
+scene.fog = new THREE.Fog(0x2b3448, 45, 120);
+const camera = new THREE.PerspectiveCamera(75, 1, .1, 160);
+camera.rotation.order = 'YXZ';
+
+scene.add(new THREE.HemisphereLight(0xc4d4ff, 0x54483a, 2));
+const sun = new THREE.DirectionalLight(0xfff0dd, 1.8);
+sun.position.set(20,42,14);
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:5,far:110});
+sun.shadow.normalBias = .03;
+scene.add(sun);
+
+/* ===================== HARİTA ===================== */
+function tex(draw, repeat=1){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  draw(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repeat,repeat); t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+const noisy = (base,line) => g => {
+  g.fillStyle=base; g.fillRect(0,0,128,128);
+  for(let i=0;i<900;i++){ g.fillStyle=`rgba(0,0,0,${Math.random()*.14})`; g.fillRect(rand(0,128),rand(0,128),2,2); }
+  g.strokeStyle=line; g.lineWidth=3; g.strokeRect(0,0,128,128);
+};
+const lam = o => new THREE.MeshLambertMaterial(o);
+const matFloor = lam({map:tex(noisy('#6a6d72','rgba(0,0,0,.35)'), HALF/2)});
+const matWall  = lam({map:tex(noisy('#8a8a86','rgba(0,0,0,.45)'))});
+const matRed   = lam({color:0x8d3a30});
+const matBlue  = lam({color:0x2b6577});
+const matCover = lam({map:tex(noisy('#b9a074','rgba(0,0,0,.5)'))});
+
+const matCont = c => lam({color:c, map:tex(g=>{ g.fillStyle='#ddd'; g.fillRect(0,0,128,128);
+  for(let x=0;x<128;x+=16){ g.fillStyle='#999'; g.fillRect(x,0,6,128); }
+  g.strokeStyle='#444'; g.lineWidth=8; g.strokeRect(0,0,128,128); })});
+const contA=matCont(0x3f8fa8), contB=matCont(0xb8503f), contC=matCont(0xc99a3a);
+const matDeck=lam({map:tex(noisy('#777b80','rgba(255,190,80,.8)'),2)});
+
+const solids = [];
+const boxGeo = new THREE.BoxGeometry(1,1,1);
+// h: üst yüksekliği, y0: alt yüksekliği (üst kat parçaları için)
+function box(x,z,w,h,d,mat,y0=0){
+  const m=new THREE.Mesh(boxGeo,mat);
+  m.scale.set(w,h-y0,d); m.position.set(x,(h+y0)/2,z); m.castShadow=m.receiveShadow=true;
+  m.matrixAutoUpdate=false; m.updateMatrix(); scene.add(m);
+  solids.push({min:V3(x-w/2,y0,z-d/2), max:V3(x+w/2,h,z+d/2)});
+}
+// Rampa: görünen kama + çarpışma için ince görünmez basamaklar. dir: alçalma yönü (z)
+const wedgeGeo=new THREE.BoxGeometry(1,1,1);
+{ const p=wedgeGeo.attributes.position;
+  for(let i=0;i<p.count;i++) if(p.getY(i)>0&&p.getZ(i)<0) p.setY(i,-.5);
+  wedgeGeo.computeVertexNormals(); }
+function ramp(x,z,w,h,len,dir){
+  const m=new THREE.Mesh(wedgeGeo,matDeck);
+  m.scale.set(w,h,len); m.position.set(x,h/2,z+dir*len/2); if(dir>0) m.rotation.y=Math.PI;
+  m.castShadow=m.receiveShadow=true; scene.add(m);
+  const n=12, d=len/n;
+  for(let k=0;k<n;k++){
+    const c=z+dir*(k+.5)*d;
+    solids.push({min:V3(x-w/2,0,c-d/2), max:V3(x+w/2,h*(n-k)/n,c+d/2)});
+  }
+}
+const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(HALF*2,HALF*2), matFloor);
+floorMesh.rotation.x=-Math.PI/2; floorMesh.receiveShadow=true; scene.add(floorMesh);
+// Hat işaretleri (yan: turuncu, orta: açık mavi)
+for(const [x,c] of [[-23,0xc98a3a],[0,0x5aa7c0],[23,0xc98a3a]]){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.3,BZ*2-2), new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.35,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,.012,0); scene.add(m);
+}
+for(const s of [-1,1]){
+  box(0, s*(HALF+.5), HALF*2+2, 5, 1, matWall);
+  box(s*(HALF+.5), 0, 1, 5, HALF*2, matWall);
+}
+// Orta blok (üstünde ikinci konteyner)
+box(0,0,8,3.2,2.2,matWall);
+box(0,0,3.6,5,2,contC,3.2);
+// Her parça dört çeyreğe aynalanır, böylece harita adildir
+for(const s of [1,-1]) for(const m of [1,-1]){
+  const team=s>0?contA:contB;
+  // spawn duvarı (geçitler: orta ve iki yan)
+  box(m*11.5, s*BZ, 15, 4.2, 1, matWall);
+  box(m*29.5, s*BZ, 5, 4.2, 1, matWall);
+  // orta / yan hat ayırıcı bina
+  box(m*12, s*11.5, 3, 4, 11, matWall);
+  box(m*12, s*11.5, 3.3, 4.3, 11.3, matDeck, 4);
+  // orta hat siperleri
+  box(m*6.5, s*9, 3, 2.6, 2.4, team);
+  box(m*9.6, s*3.5, 1.4, 1.2, 1.4, matCover);
+  // yan hat konteynerleri
+  box(m*18, s*13.5, 2.6, 2.6, 6, team);
+  box(m*18, s*15, 2.6, 5, 3, contC, 2.6);
+  box(m*24, s*10, 3, 1.2, 1.2, matCover);
+  box(m*23, s*18, 2.4, 1.2, 2.4, matCover);
+  box(m*15.8, s*3, 1.6, 1.2, 1.6, matCover);
+  // yükseltiye çıkan rampa ve korkuluk
+  ramp(m*27.5, s*4, 3, 2.2, 4.2, s);
+  box(m*26.2, s*2.9, .4, 3.3, 2.2, matCover, 2.2);
+}
+for(const s of [1,-1]){
+  box(0, s*15.5, 3.4, 1.2, 1.2, matCover);
+  box(s*29, 0, 6, 2.2, 8, matDeck);              // iki katlı siper noktası
+  box(s*30.5, 0, 1.4, 3.4, 1.8, matCover, 2.2);  // üst kat sandığı
+  box(s*23, 0, 6, 2.6, 2.6, s>0?contA:contB);    // yan hattı kesen konteyner
+  box(s*23, 0, 3, 5, 2.4, contC, 2.6);
+}
+
+/* ---- Varil çarpışmaları (dört çeyreğe aynalı) ---- */
+const BARRELS=[[31.2,12],[31.2,13.2],[31.2,26],[18,31.2],[4.8,31.2]].flatMap(([x,z])=>[[x,z],[-x,z],[x,-z],[-x,-z]]);
+for(const [x,z] of BARRELS) solids.push({min:V3(x-.5,0,z-.5),max:V3(x+.5,1.3,z+.5)});
+
+/* ===================== TUR BAŞI BARİYERLERİ ===================== */
+let barriersOn=false;
+const barriers=[], barrierMeshes=[], barrierTime={value:0};
+const barrierMat=new THREE.ShaderMaterial({
+  uniforms:{time:barrierTime}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  vertexShader:`varying vec3 w; varying vec2 u; void main(){ u=uv; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`,
+  fragmentShader:`uniform float time; varying vec3 w; varying vec2 u;
+  void main(){
+    float a=pow(.5+.5*sin(w.y*5.-time*3.+sin(w.x*1.3+time*1.7)*1.6),6.);
+    float b=pow(.5+.5*sin(w.x*2.2+w.y*1.5+time*2.+sin(w.y*2.-time)),8.);
+    float edge=smoothstep(.9,1.,max(abs(u.x-.5),abs(u.y-.5))*2.);
+    gl_FragColor=vec4(mix(vec3(.05,.4,1.),vec3(.5,.9,1.),max(a,edge)), .13+a*.2+b*.1+edge*.3);
+  }`
+});
+for(const z of [BZ,-BZ]) for(const x of [-23,0,23]){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(8,4.2), barrierMat);
+  m.position.set(x,2.1,z); m.visible=false; scene.add(m); barrierMeshes.push(m);
+  barriers.push({min:V3(x-4,0,z-.2), max:V3(x+4,4.2,z+.2)});
+}
+
+/* ===================== DEKOR + GÖKYÜZÜ ===================== */
+{ const still=(g,m,x,y,z)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); scene.add(o); return o; };
+  const bg=new THREE.CylinderGeometry(.5,.5,1.3,12), bm=[lam({color:0x8a4a2a}),lam({color:0x3d5c4a})], ring=lam({color:0x2a2a2a});
+  BARRELS.forEach(([x,z],i)=>{ still(bg,bm[i%2],x,.65,z).castShadow=true; for(const y of [.35,.95]) still(new THREE.CylinderGeometry(.52,.52,.07,12),ring,x,y,z); });
+  // duvar diplerine moloz (alçak, çarpışmasız)
+  const rubble=new THREE.InstancedMesh(boxGeo,lam({color:0x77736b}),320), d=new THREE.Object3D();
+  for(let i=0;i<320;i++){
+    const a=rand(-31,31), b=(i%2?1:-1)*rand(30.6,31.8), k=rand(.12,.45);
+    d.position.set(i%4<2?a:b,k*.25,i%4<2?b:a); d.rotation.set(rand(-.5,.5),rand(0,3),rand(-.5,.5)); d.scale.set(k*rand(1,2),k*.6,k); d.updateMatrix(); rubble.setMatrixAt(i,d.matrix);
+  }
+  scene.add(rubble);
+  // yerde yanık ve yağ izleri
+  const stain=new THREE.MeshBasicMaterial({color:0x14100c,transparent:true,opacity:.28,depthWrite:false});
+  for(let i=0;i<45;i++) still(new THREE.CircleGeometry(rand(.4,2),7),stain,rand(-29,29),.006+i*.0001,rand(-29,29)).rotation.x=-Math.PI/2;
+  // yön tabelaları
+  const sign=(text,color,x,y,z,ry,w=5)=>{ const c=document.createElement('canvas'); c.width=512; c.height=128;
+    const g=c.getContext('2d'); g.font='bold 92px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=color; g.fillText(text,256,68);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+    still(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}),x,y,z).rotation.y=ry; };
+  for(const m of [1,-1]){ sign('MAVİ','#6fd0ee',m*11.5,3,21.47,Math.PI,7); sign('KIRMIZI','#ff7a62',m*11.5,3,-21.47,0,7);
+    sign(m>0?'DOĞU':'BATI','#ffc766',m*31.95,3.8,14,-m*Math.PI/2,7); sign(m>0?'DOĞU':'BATI','#ffc766',m*31.95,3.8,-14,-m*Math.PI/2,7); }
+  // ufukta yıkık binalar
+  const far=[lam({color:0x363b48}),lam({color:0x45414a})], win=new THREE.MeshBasicMaterial({color:0xffb45a});
+  for(let i=0;i<46;i++){
+    const a=i/46*Math.PI*2+rand(-.05,.05), r=rand(52,72), h=rand(8,24), w=rand(5,9);
+    const g=new THREE.Group(); g.position.set(Math.sin(a)*r,0,Math.cos(a)*r); g.rotation.y=a; scene.add(g);
+    const add=(bw,bh,x,y,z,m,rz=0)=>{ const o=new THREE.Mesh(boxGeo,m); o.scale.set(bw,bh,m===win?.1:5); o.position.set(x,y,z); o.rotation.z=rz; g.add(o); };
+    add(w,h,0,h/2,0,far[i%2]); add(w*.45,h*.25,-w*.22,h*1.08,0,far[i%2],rand(-.3,.3));
+    if(i%3===0) add(.5,.8,rand(-w/3,w/3),rand(5,h-1),-2.55,win);
+  }
+}
+const sky=new THREE.Mesh(new THREE.SphereGeometry(140,24,12), new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+  vertexShader:`varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`varying vec3 v;
+    float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float no(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+    void main(){ vec3 n=normalize(v); float y=max(n.y,0.);
+      vec3 c=mix(vec3(.95,.38,.14),vec3(.16,.1,.22),smoothstep(0.,.22,y)); c=mix(c,vec3(.012,.025,.07),smoothstep(.2,.7,y));
+      vec2 p=n.xz/(y+.12); float f=0.,a=.5; for(int i=0;i<5;i++){ f+=a*no(p*1.4); p*=2.1; a*=.5; }
+      float cl=smoothstep(.48,.8,f)*smoothstep(.02,.15,y);
+      float s=max(dot(n,normalize(vec3(.5,.2,-.8))),0.);
+      c=mix(c,vec3(.14,.07,.1)+vec3(1.,.4,.15)*pow(s,6.),cl*.85);
+      c+=vec3(1.,.55,.2)*pow(s,40.)*.6+vec3(6.,3.5,1.8)*smoothstep(.9990,.9994,s);
+      c+=step(.9975,h(floor(n.xz/(y+.3)*260.)))*smoothstep(.3,.7,y)*(1.-cl);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`}));
+sky.frustumCulled=false; sky.onBeforeRender=(r,sc,cam)=>{ sky.position.copy(cam.position); sky.updateMatrixWorld(); }; scene.add(sky);
+// yükselen duman sütunları
+const smoke=[]; { const g=new THREE.SphereGeometry(1,8,6), m=new THREE.MeshBasicMaterial({color:0x211f24,transparent:true,opacity:.3,depthWrite:false});
+  for(const [x,z] of [[-48,-30],[44,-42],[36,48]]) for(let i=0;i<9;i++){ const o=new THREE.Mesh(g,m); o.userData={x,t:i/9}; o.position.z=z; scene.add(o); smoke.push(o); } }
+function updateSmoke(dt){ for(const o of smoke){ const t=o.userData.t=(o.userData.t+dt*.03)%1; o.position.x=o.userData.x+t*12; o.position.y=8+t*30; o.scale.setScalar(1.5+t*5); } }
+updateSmoke(0);
+
+/* ===================== IŞIN / ÇARPIŞMA ===================== */
+function rayBox(o,d,min,max,outN){
+  let t0=-Infinity, t1=Infinity, axis=0;
+  for(let i=0;i<3;i++){
+    const k=i===0?'x':i===1?'y':'z', inv=1/(d[k]||1e-9);
+    let a=(min[k]-o[k])*inv, b=(max[k]-o[k])*inv;
+    if(a>b){const t=a;a=b;b=t;}
+    if(a>t0){t0=a;axis=i;}
+    if(b<t1) t1=b;
+    if(t0>t1) return Infinity;
+  }
+  if(t1<0) return Infinity;
+  if(outN){ outN.set(0,0,0); outN.setComponent(axis,-Math.sign(d.getComponent(axis))); }
+  return Math.max(t0,0);
+}
+function rayWorld(o,d,maxT){
+  let best=maxT;
+  if(d.y<0) best=Math.min(best,-o.y/d.y);
+  for(const s of solids){ const t=rayBox(o,d,s.min,s.max); if(t<best) best=t; }
+  if(barriersOn) for(const s of barriers){ const t=rayBox(o,d,s.min,s.max); if(t<best) best=t; }
+  return best;
+}
+const _d=V3();
+function canSee(a,b){
+  _d.copy(b).sub(a); const len=_d.length(); _d.divideScalar(len);
+  return rayWorld(a,_d,len)>=len-.05;
+}
+function blocked(x,z,feet,r,step){
+  if(Math.abs(x)>HALF-r || Math.abs(z)>HALF-r) return true;
+  if(barriersOn) for(const s of barriers)
+    if(x+r>s.min.x && x-r<s.max.x && z+r>s.min.z && z-r<s.max.z && s.max.y>feet+step) return true;
+  for(const s of solids)
+    if(x+r>s.min.x && x-r<s.max.x && z+r>s.min.z && z-r<s.max.z && s.max.y>feet+step) return true;
+  return false;
+}
+function floorAt(x,z,feet,r,step){
+  let h=0;
+  for(const s of solids)
+    if(x+r>s.min.x && x-r<s.max.x && z+r>s.min.z && z-r<s.max.z && s.max.y<=feet+step && s.max.y>h) h=s.max.y;
+  return h;
+}
+
+/* ===================== NAVİGASYON ===================== */
+const N=HALF*2;
+const cellX=i=>(i%N)-HALF+.5, cellZ=i=>Math.floor(i/N)-HALF+.5;
+const cellOf=(x,z)=>clamp(Math.floor(z+HALF),0,N-1)*N+clamp(Math.floor(x+HALF),0,N-1);
+const height=new Float32Array(N*N), open=Array(N*N).fill(false), links=Array.from({length:N*N},()=>[]);
+// a hücresinden b hücresine yürünebiliyorsa varılan yüksekliği, yoksa -1 döndürür (atlama/düşme yok)
+function walkTo(a,b){
+  let x=cellX(a), z=cellZ(a), y=height[a];
+  const dx=(cellX(b)-x)/10, dz=(cellZ(b)-z)/10;
+  for(let k=0;k<10;k++){
+    x+=dx; z+=dz;
+    if(blocked(x,z,y,.36,.45)) return -1;
+    const f=floorAt(x,z,y,.36,.45); if(y-f>.3) return -1; y=f;
+  }
+  return y;
+}
+{ const start=cellOf(0,-SPAWN), q=[start]; open[start]=true;
+  for(let h=0;h<q.length;h++){
+    const c=q[h], cx=c%N, cz=(c/N)|0;
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const x=cx+dx, z=cz+dz; if(x<0||z<0||x>=N||z>=N) continue;
+      const n=z*N+x, y=walkTo(c,n);
+      if(y<0||(open[n]&&Math.abs(y-height[n])>.05)) continue;
+      if(dx&&dz&&(walkTo(c,cz*N+x)<0||walkTo(c,z*N+cx)<0)) continue;
+      links[c].push(n); if(!open[n]){ open[n]=true; height[n]=y; q.push(n); }
+    }
+  }
+}
+// Verilen noktaya en yakın açık hücre
+function nearestOpen(x,z){
+  let c=cellOf(x,z); if(open[c]) return c;
+  let best=1e9;
+  for(let i=0;i<N*N;i++) if(open[i]){ const d=(cellX(i)-x)**2+(cellZ(i)-z)**2; if(d<best){best=d;c=i;} }
+  return c;
+}
+function findPath(from,to){
+  const prev=new Int16Array(N*N).fill(-1), q=[from]; prev[from]=from;
+  for(let h=0;h<q.length;h++){
+    const c=q[h];
+    if(c===to){ const path=[]; for(let p=c;p!==from;p=prev[p]) path.push(p); return path.reverse(); }
+    for(const n of links[c]) if(prev[n]<0){ prev[n]=c; q.push(n); }
+  }
+  return [];
+}
+// Rakipten gizlenen en yakın hücreye giden yol
+function findCover(from,threat){
+  const prev=new Map([[from,from]]), q=[from];
+  for(let h=0;h<q.length&&h<300;h++){
+    const c=q[h];
+    if(h>2 && !canSee(threat, V3(cellX(c),height[c]+1.6,cellZ(c)))){
+      const path=[]; for(let p=c;p!==from;p=prev.get(p)) path.push(p);
+      return path.reverse();
+    }
+    for(const n of links[c]) if(!prev.has(n)){ prev.set(n,c); q.push(n); }
+  }
+  return [];
+}
+
+/* ===================== SES ===================== */
+let ac=null, master, noiseBuf;
+function initAudio(){
+  if(ac){ ac.resume(); return; }
+  const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+  ac=new C(); master=ac.createGain(); master.gain.value=settings.vol; master.connect(ac.destination);
+  noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+}
+let bus=null;
+function muffled(cut,fn){
+  if(!ac) return;
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut; f.connect(master);
+  bus=f; fn(); bus=null;
+}
+function env(vol,dur,delay,pan){
+  const g=ac.createGain(), t=ac.currentTime+delay;
+  g.gain.setValueAtTime(Math.max(vol,.0002),t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  if(pan && ac.createStereoPanner){ const p=ac.createStereoPanner(); p.pan.value=clamp(pan,-1,1); g.connect(p); p.connect(bus||master); }
+  else g.connect(bus||master);
+  return g;
+}
+function noise(vol,dur,freq,pan=0,delay=0){
+  if(!ac) return;
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+  s.connect(f); f.connect(env(vol,dur,delay,pan));
+  s.start(ac.currentTime+delay,Math.random()*.4); s.stop(ac.currentTime+delay+dur);
+}
+function tone(f0,f1,vol,dur,type='sine',delay=0,pan=0){
+  if(!ac) return;
+  const o=ac.createOscillator(), t=ac.currentTime+delay; o.type=type;
+  o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  o.connect(env(vol,dur,delay,pan)); o.start(t); o.stop(t+dur);
+}
+const sfx={
+  rifle(){ noise(.5,.12,2600); tone(190,45,.4,.1,'triangle'); },
+  shotgun(){ noise(.9,.35,1400); tone(130,30,.7,.26,'triangle'); },
+  foe(v,pan){ noise(.55*v,.12,1800,pan); tone(150,50,.35*v,.1,'triangle',0,pan); },
+  foeStep(v,pan){ noise(.22*v,.07,500,pan); },
+  step(run){ noise(run?.1:.05,.06,420); },
+  dry(){ tone(900,500,.1,.04,'square'); },
+  reload(t){ noise(.2,.06,1600); noise(.25,.06,900,0,t*.55); noise(.25,.05,2400,0,t*.9); },
+  hit(){ tone(1500,900,.15,.05,'square'); },
+  head(){ tone(2400,1800,.3,.12,'triangle'); tone(3200,2600,.18,.2,'sine',.03); },
+  hurt(){ tone(160,50,.6,.2); noise(.25,.1,700); },
+  beep(f){ tone(f,f,.2,.14,'triangle'); },
+  win(){ [440,554,659,880].forEach((f,i)=>tone(f,f,.18,.3,'triangle',i*.09)); },
+  lose(){ [440,370,294,220].forEach((f,i)=>tone(f,f,.18,.3,'triangle',i*.11)); }
+};
+
+/* ---- Menü müziği: dosyasız, WebAudio ile üretilir ---- */
+let musicGain=null, mNext=0, mStep=0;
+const hz=n=>440*Math.pow(2,(n-69)/12);
+const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]; // Am F C G
+function pad(f,t,dur){
+  const o=ac.createOscillator(), lp=ac.createBiquadFilter(), g=ac.createGain();
+  o.type='sawtooth'; o.frequency.value=f; o.detune.value=rand(-7,7); lp.type='lowpass'; lp.frequency.value=900;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.05,t+.7); g.gain.setValueAtTime(.05,t+dur-.5); g.gain.linearRampToValueAtTime(0,t+dur+.4);
+  o.connect(lp); lp.connect(g); g.connect(musicGain); o.start(t); o.stop(t+dur+.5);
+}
+function musicStep(i,t){ // i: 16'lık adım, 4 ölçülük döngü
+  const bar=(i>>4)%4, b=i%16, c=CHORDS[bar], d=Math.max(0,t-ac.currentTime), sixteenth=60/92/4;
+  if(b===0) c.forEach(n=>pad(hz(n),t,sixteenth*16));
+  bus=musicGain;
+  if(b%2===0) tone(hz(c[0]-24),hz(c[0]-24),b%8===0?.3:.16,.28,'triangle',d);
+  if(b===0||b===8) tone(120,40,.45,.22,'sine',d);
+  if(b===4||b===12) noise(.14,.16,2200,0,d);
+  if(b%4===2) noise(.05,.04,7000,0,d);
+  if((i>>6)%2===1 && b%3===0) tone(hz(c[(b/3)%3]+12),hz(c[(b/3)%3]+12),.09,.35,'square',d); // ikinci turda melodi
+  bus=null;
+}
+setInterval(()=>{
+  if(!ac||document.hidden) return;
+  ambience();
+  if(!musicGain){ musicGain=ac.createGain(); musicGain.gain.value=0; musicGain.connect(master); }
+  const on=state!=='play';
+  musicGain.gain.setTargetAtTime(on?+settings.music:0,ac.currentTime,on?.4:.15);
+  if(!on){ mNext=0; return; }
+  if(mNext<ac.currentTime){ mNext=ac.currentTime+.05; mStep=0; }
+  while(mNext<ac.currentTime+.2){ musicStep(mStep++,mNext); mNext+=60/92/4; }
+},50);
+// tarayıcı sesi ancak ilk tıklama/tuştan sonra açmaya izin verir
+for(const ev of ['pointerdown','keydown']) addEventListener(ev,initAudio,{once:true});
+
+/* ---- Ortam sesi: uzak patlama ve metal gıcırtısı ---- */
+let ambGain=null, ambNext=0;
+function ambience(){
+  if(!ambGain){
+    ambGain=ac.createGain(); ambGain.gain.value=0; ambGain.connect(master);
+    const src=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain(), lfo=ac.createOscillator(), depth=ac.createGain();
+    src.buffer=noiseBuf; src.loop=true; f.type='bandpass'; f.frequency.value=320; f.Q.value=.6; g.gain.value=.045;
+    lfo.frequency.value=.11; depth.gain.value=.025; lfo.connect(depth); depth.connect(g.gain);
+    src.connect(f); f.connect(g); g.connect(ambGain); src.start(); lfo.start();
+  }
+  const on=state==='play';
+  ambGain.gain.setTargetAtTime(on?+settings.amb:0,ac.currentTime,.5);
+  if(on&&ac.currentTime>ambNext){
+    ambNext=ac.currentTime+rand(5,12); const pan=rand(-1,1);
+    bus=ambGain;
+    if(Math.random()<.6){ noise(.22,1.4,240,pan); tone(70,28,.2,1.1,'sine',0,pan); }
+    else tone(rand(300,500),rand(180,260),.035,.9,'sawtooth',0,pan);
+    bus=null;
+  }
+}
+/* ---- Rakibin sesi ---- */
+const BARKS={gor:['Seni gördüm!','Oradasın!','Temas!'], kayip:['Nereye kayboldun?','Saklanma!'], sarjor:['Şarjör değiştiriyorum!'], kazan:['Bu kadar mıydı?','Sıradaki!']};
+let barkT=0;
+function bark(kind){
+  if(!ac||performance.now()<barkT) return;
+  barkT=performance.now()+6000;
+  const l=BARKS[kind], text=l[Math.random()*l.length|0]; say('Rakip: '+text);
+}
+function grunt(dead){
+  const s=spatial(foe.g.position.clone().setY(foe.g.position.y+1.6)), dur=dead?.7:.18, f=rand(120,160);
+  muffled(Math.min(s.cut,1400),()=>{ tone(f,f*(dead?.4:.75),.45*s.v,dur,'sawtooth',0,s.pan); tone(f*2.02,f*(dead?.7:1.4),.2*s.v,dur,'sawtooth',0,s.pan); });
+}
+
+/* ===================== HAFİF EFEKTLER ===================== */
+// Sabit havuzlar: oyun sırasında yeni nesne oluşturulmaz
+const basic = color => new THREE.MeshBasicMaterial({color});
+function pool(n,geo,color){
+  const list=Array.from({length:n},()=>{ const m=new THREE.Mesh(geo,basic(color)); m.visible=false; scene.add(m); return {m,t:0}; });
+  let i=0;
+  return { list, next(life){ const e=list[i++%n]; e.t=life; e.m.visible=true; return e; } };
+}
+const tracers=pool(16,new THREE.BoxGeometry(.025,.025,1),0xffd58a);
+const sparks=pool(24,new THREE.BoxGeometry(.09,.09,.09),0xffb040);
+function tracer(a,b,color){
+  if(!settings.tracer) return;
+  const e=tracers.next(.06), len=a.distanceTo(b);
+  e.m.material.color.set(color);
+  e.m.position.copy(a).lerp(b,.5); e.m.scale.z=len; e.m.lookAt(b);
+}
+function spark(p,color){ if(!settings.sparks) return; const e=sparks.next(.12); e.m.material.color.set(color); e.m.position.copy(p); }
+function updateEffects(dt){
+  for(const p of [tracers,sparks]) for(const e of p.list) if(e.m.visible && (e.t-=dt)<=0) e.m.visible=false;
+}
+
+/* ===================== SİLAHLAR ===================== */
+const wScene=new THREE.Scene();
+const wCam=new THREE.PerspectiveCamera(55,1,.01,10);
+wScene.add(new THREE.HemisphereLight(0xdde8ff,0x40302a,2.4));
+const gm=lam({color:0x454b56}), gm2=lam({color:0x22262d}), gWood=lam({color:0x6a3f22}), glove=lam({color:0x111113}), sleeve=lam({color:0x55603f}), brass=lam({color:0xc9a043,emissive:0x2a1c00}), glow=basic(0x6dffb0), red=lam({color:0x9a3028});
+function part(g,w,h,d,x,y,z,m){
+  const q=new THREE.Mesh(boxGeo,m); q.scale.set(w,h,d); q.position.set(x,y,z); g.add(q); return q;
+}
+const cylGeo=new THREE.CylinderGeometry(.5,.5,1,10).rotateX(Math.PI/2);
+function cyl(g,dia,len,x,y,z,m){ const q=part(g,dia,dia,len,x,y,z,m); q.geometry=cylGeo; return q; }
+function gunModel(boxes,cyls,leftZ){
+  const g=new THREE.Group();
+  for(const b of boxes) part(g,...b);
+  for(const c of cyls) cyl(g,...c);
+  // eller ve kollar: parmaklar silahı sarar. Destek eli ayrı grupta (şarjör değiştirirken hareket eder)
+  const sol=new THREE.Group(); sol.name='sol'; g.add(sol);
+  const kol=(p,x,y,z,ry)=>{ const a=new THREE.Group(); a.position.set(x,y-.02,z+.03); a.rotation.set(-.3,ry,0); p.add(a);
+    part(a,.085,.085,.07,0,0,.04,gm2); part(a,.1,.1,.34,0,0,.23,sleeve); };
+  // destek eli: avuç altta, dört parmak sağdan sarar, başparmak solda
+  { const x=-.012, y=-.09, z=leftZ;
+    part(sol,.094,.032,.104,x,y-.018,z,glove);
+    for(let n=0;n<4;n++){ const fz=z-.039+n*.026; part(sol,.026,.066,.023,x+.052,y+.012,fz,glove); part(sol,.022,.022,.023,x+.036,y+.048,fz,glove); }
+    part(sol,.026,.058,.038,x-.048,y+.012,z+.014,glove); kol(sol,x,y,z,-.55); }
+  // tetik eli: avuç sağda, parmaklar kabzayı önden sarar, başparmak solda
+  { const x=.012, y=-.125, z=.14;
+    part(g,.032,.096,.08,x+.034,y,z,glove);
+    for(let n=0;n<4;n++){ const fy=y+.033-n*.025; part(g,.078,.022,.024,x,fy,z-.05,glove); part(g,.024,.022,.05,x-.036,fy,z-.028,glove); }
+    part(g,.024,.026,.072,x-.034,y+.058,z-.004,glove); kol(g,x,y,z,.3); }
+  g.scale.setScalar(.8); wScene.add(g); return g;
+}
+const sun2=new THREE.DirectionalLight(0xffe8c8,1.4); sun2.position.set(-1,2,1); wScene.add(sun2);
+const weapons=[
+  {name:'TEMPEST',size:30,maxRes:120,rate:.11,dmg:22,pellets:1,spread:.009,reload:1.6,auto:true,kick:.05,climb:.01,sound:'rifle',sightY:.112,muzzleZ:-.86,zoom:.3,aimSpread:.3,
+   model:gunModel([[.085,.1,.42,0,0,0,gm],[.05,.018,.4,0,.059,-.02,gm2],[.078,.078,.27,0,0,-.34,gm2],[.082,.012,.2,0,.018,-.34,gm],[.055,.11,.09,0,-.1,-.08,gm2],[.053,.11,.085,0,-.19,-.105,gm],[.05,.11,.06,0,-.1,.12,gm2],[.06,.07,.2,0,-.005,.3,gm],[.07,.12,.04,0,-.025,.42,gm2],
+     [.007,.055,.012,0,.0845,-.46,gm2],[.004,.006,.004,0,.11,-.452,glow],[.012,.04,.016,-.019,.093,.05,gm2],[.012,.04,.016,.019,.093,.05,gm2],[.004,.03,.09,.045,.01,-.02,brass]],
+    [[.03,.34,0,.012,-.62,gm],[.048,.08,0,.012,-.82,gm2]],-.34)},
+  {name:'BREACHER',size:6,maxRes:30,rate:.85,dmg:12,pellets:8,spread:.055,reload:2.2,auto:false,kick:.14,climb:.05,sound:'shotgun',sightY:.082,muzzleZ:-.78,zoom:.15,aimSpread:.75,
+   model:gunModel([[.095,.115,.32,0,0,.02,gm],[.014,.008,.58,0,.06,-.45,gm2],[.06,.1,.11,0,-.075,.14,gWood],[.07,.095,.24,0,-.035,.31,gWood],[.078,.125,.035,0,-.04,.445,gm2],[.008,.016,.012,0,.072,-.73,brass],[.004,.03,.11,.05,.012,.02,gm2],[.004,.022,.035,.051,-.03,.07,red]],
+    [[.058,.62,0,.028,-.45,gm],[.048,.5,0,-.035,-.4,gm2],[.092,.19,0,-.036,-.34,gWood],[.068,.02,0,.028,-.75,gm2],[.058,.02,0,-.035,-.65,brass]],-.34)}
+];
+Object.assign(weapons[0],{price:2900});
+Object.assign(weapons[1],{price:1850});
+const gun=(o,boxes,cyls,lz)=>weapons.push({pellets:1,auto:false,sound:'rifle',climb:.012,zoom:.2,aimSpread:.4,...o,model:gunModel(boxes,cyls,lz)});
+gun({name:'SPARK',price:0,side:true,size:12,maxRes:48,rate:.2,dmg:26,spread:.008,reload:1.2,kick:.06,sightY:.075,muzzleZ:-.24},
+  [[.06,.06,.28,0,.025,-.02,gm2],[.055,.04,.24,0,-.02,0,gm],[.052,.14,.075,0,-.1,.09,gm2],[.008,.02,.01,0,.065,-.15,glow],[.03,.018,.014,0,.064,.1,gm]],[[.028,.05,0,.025,-.18,gm]],.09);
+gun({name:'ARBITER',price:800,side:true,size:6,maxRes:24,rate:.45,dmg:55,spread:.006,reload:1.8,kick:.13,climb:.045,sightY:.095,muzzleZ:-.42},
+  [[.065,.08,.16,0,0,.04,gm],[.02,.025,.24,0,.05,-.19,gm],[.056,.15,.08,0,-.1,.13,gWood],[.008,.025,.01,0,.083,-.3,brass]],[[.1,.1,0,-.002,-.02,gm2],[.042,.28,0,.02,-.24,gm2]],.11);
+gun({name:'DOWNPOUR',price:1600,auto:true,size:25,maxRes:100,rate:.07,dmg:17,spread:.016,reload:1.5,kick:.035,climb:.007,sightY:.1,muzzleZ:-.55},
+  [[.085,.11,.34,0,0,-.02,red],[.05,.2,.07,0,-.14,-.1,gm2],[.05,.1,.06,0,-.1,.12,gm2],[.014,.014,.24,.03,.01,.25,gm],[.06,.1,.03,0,-.01,.38,gm2],[.007,.05,.01,0,.075,-.17,glow]],[[.06,.18,0,0,-.28,gm2],[.03,.1,0,0,-.42,gm]],-.24);
+gun({name:'PINNACLE',price:4700,size:5,maxRes:20,rate:1.3,dmg:150,spread:.06,aimSpread:.01,zoom:.65,reload:2.8,kick:.2,climb:.06,sound:'shotgun',sightY:.14,muzzleZ:-1.05,scope:true},
+  [[.09,.11,.46,0,0,0,sleeve],[.07,.11,.28,0,-.02,.35,sleeve],[.055,.14,.09,0,-.12,-.04,gm2],[.02,.05,.03,0,.08,-.08,gm],[.02,.05,.03,0,.08,.1,gm],[.08,.02,.02,.07,.02,.08,gm]],[[.036,.66,0,.01,-.55,gm],[.06,.16,0,.01,-.96,gm2],[.072,.3,0,.14,.01,gm2],[.09,.06,0,.14,-.16,gm]],-.3);
+// Yeni silahlar mevcut modellerden türetilir
+function variant(base,o,sc=[1,1,1],mag,extra=[]){
+  const model=weapons[base].model.clone(); model.scale.set(...sc.map(v=>v*.8));
+  if(mag) part(model,...mag);
+  for(const [t,...a] of extra) (t?cyl:part)(model,...a);
+  wScene.add(model); weapons.push({...weapons[base],...o,model});
+}
+variant(2,{name:'THORN',price:450,auto:true,size:18,maxRes:72,rate:.09,dmg:15,spread:.02,kick:.035},[1,1,1.15],[.045,.12,.06,0,-.21,.09,brass],[[0,.03,.03,.09,0,-.055,-.1,gm],[1,.04,.07,0,.025,-.23,gm2]]);
+variant(4,{name:'BUZZ',price:1100,size:20,maxRes:80,rate:.065,dmg:14,spread:.022,reload:1.3},[.9,.9,.8],null,[[1,.075,.22,0,0,-.56,gm2],[0,.03,.11,.035,0,-.09,-.24,gm]]);
+variant(1,{name:'CYCLONE',price:2300,auto:true,size:8,maxRes:32,rate:.38,dmg:9,spread:.065,reload:2.6},[1.1,1,.9],[.11,.13,.11,0,-.13,0,gm2],[[1,.15,.08,0,-.16,0,gm],[0,.11,.02,.16,0,.07,-.3,red]]);
+variant(0,{name:'HARPOON',price:2400,auto:false,size:12,maxRes:48,rate:.28,dmg:45,spread:.004,zoom:.45,kick:.09,climb:.022},[.9,1,1.15],null,[[1,.05,.22,0,.135,0,gm2],[1,.064,.02,0,.135,-.12,brass],[0,.02,.05,.03,0,.09,0,gm]]);
+variant(5,{name:'FALCON',price:2200,dmg:90,rate:1,reload:2.3,zoom:.55},[.9,.9,.85],null,[[1,.07,.24,0,.01,-1.14,gm2]]);
+variant(0,{name:'SLEDGE',price:3200,size:60,maxRes:120,rate:.1,dmg:20,spread:.018,reload:3.6,move:.85},[1.2,1.15,1],[.16,.16,.14,0,-.15,-.09,sleeve],[[0,.012,.2,.012,-.05,-.1,-.55,gm],[0,.012,.2,.012,.05,-.1,-.55,gm],[0,.02,.04,.18,0,.13,-.08,gm2]]);
+variant(0,{name:'DOOMSDAY',price:4200,size:100,maxRes:100,rate:.075,dmg:22,spread:.024,reload:4.5,kick:.055,move:.75},[1.35,1.25,1.1],[.2,.2,.18,0,-.16,-.09,red],[[1,.022,.4,-.03,.04,-.75,gm],[1,.022,.4,.03,.04,-.75,gm],[1,.022,.4,0,-.01,-.75,gm],[1,.11,.02,0,.012,-.93,brass]]);
+// Ek model detayları: tetik, ray dişleri, kovan penceresi, pimler, namlu halkaları
+function detail(i,{ty,tz,rail,port,pins,muzzle,ribs}){
+  const g=weapons[i].model, P=(...a)=>part(g,...a);
+  P(.008,.035,.008,0,ty,tz,brass); P(.012,.006,.07,0,ty-.026,tz,gm); P(.012,.04,.006,0,ty-.008,tz-.035,gm);
+  if(rail) for(let z=rail[1];z<rail[2];z+=.028) P(.034,.01,.014,0,rail[0],z,gm);
+  if(port){ const [x,y,z]=port; for(const k of [-1,1]){ P(.004,.028,.08,k*x,y,z,gm2); P(.006,.008,.09,k*x,y-.02,z,gm); } P(.022,.01,.022,x+.008,y+.012,z+.07,brass); }
+  for(const [x,y,z] of pins) for(const k of [-1,1]) part(g,.006,.012,.012,k*x,y,z,brass);
+  if(muzzle) for(let n=0;n<3;n++) cyl(g,muzzle[2],.012,0,muzzle[0],muzzle[1]+n*.025,gm);
+  if(ribs) for(let n=0;n<4;n++) P(ribs[3],.006,ribs[4],0,ribs[0]-n*.025,ribs[1]-n*ribs[2],gm);
+}
+detail(0,{ty:-.075,tz:.03,rail:[.074,-.3,.2],port:[.045,.015,-.02],pins:[[.045,-.025,.08],[.045,-.025,-.12],[.043,0,-.42]],muzzle:[.012,-.86,.056],ribs:[-.12,-.085,.009,.062,.096]});
+detail(1,{ty:-.072,tz:.06,rail:[.068,-.06,.16],port:[.05,.01,.03],pins:[[.05,-.03,.13],[.05,-.03,-.09]],muzzle:[.028,-.79,.07]});
+for(let n=0;n<7;n++) cyl(weapons[1].model,.102,.008,0,-.036,-.42+n*.027,gm2);
+detail(2,{ty:-.045,tz:.04,port:[.032,.03,-.03],pins:[[.031,-.02,.05]],muzzle:[.025,-.205,.036],ribs:[-.07,.082,-.004,.058,.08]});
+for(let n=0;n<5;n++) part(weapons[2].model,.064,.044,.006,0,.027,.05+n*.014,gm);
+detail(3,{ty:-.052,tz:.05,pins:[[.035,0,.09],[.035,-.09,.13]],muzzle:[.02,-.385,.05]});
+for(let n=0;n<6;n++){ const a=n*Math.PI/3; cyl(weapons[3].model,.026,.108,Math.cos(a)*.042,-.002+Math.sin(a)*.042,-.02,gm); }
+detail(4,{ty:-.075,tz:.03,rail:[.062,-.12,.14],port:[.045,.01,-.04],pins:[[.045,-.03,.08],[.045,-.03,-.16]],muzzle:[0,-.46,.045],ribs:[-.15,-.1,0,.056,.076]});
+detail(5,{ty:-.075,tz:-.04,port:[.047,.012,.06],pins:[[.047,-.03,.17],[.047,-.03,-.18]],muzzle:[.01,-1.04,.074]});
+for(const z of [-.175,.165]) cyl(weapons[5].model,.096,.014,0,.14,z,brass);
+part(weapons[5].model,.075,.016,.016,.08,.02,.1,gm2); part(weapons[5].model,.03,.03,.03,.12,.01,.1,gm);
+// Komando bıçağı: testere sırtlı, ok delikli geniş namlu, halkalı balçak, ahşap kabza
+const KNIFE=weapons.length;
+{
+  const g=new THREE.Group(), k=new THREE.Group(); g.add(k);
+  const mat=(o)=>new THREE.MeshStandardMaterial(o);
+  const canvasTex=draw=>{ const c=document.createElement('canvas'); c.width=c.height=64; draw(c.getContext('2d')); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; };
+  const wood=mat({roughness:.6,map:canvasTex(x=>{ x.fillStyle='#b08d57'; x.fillRect(0,0,64,64); for(let i=0;i<22;i++){ x.fillStyle=i%2?'#8c683a':'#c7a670'; x.fillRect(rand(0,64),0,rand(1,3),64); } })});
+  const steel=mat({color:0xb9c3cc,metalness:.35,roughness:.35}), edge=mat({color:0xeef3f7,metalness:.3,roughness:.2}), black=mat({color:0x2a2c2e,metalness:.4,roughness:.5});
+  // şekil: x = yukarı (sırt +), y = ileri
+  const poly=p=>{ const h=new THREE.Shape(); p.forEach(([a,b],i)=>i?h.lineTo(a,b):h.moveTo(a,b)); return h; };
+  const slab=(sh,d,m)=>{ const q=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false}).translate(0,0,-d/2).rotateX(-Math.PI/2).rotateZ(Math.PI/2),m); q.position.z=-.06; k.add(q); };
+  const pts=[[-.028,0],[-.035,.07],[-.046,.15],[-.044,.21],[-.026,.27],[.046,.34],[.024,.28],[.02,.23],[.04,.19],[.031,.17]];
+  for(let y=.16;y>.045;y-=.018) pts.push([.042,y-.006],[.029,y-.018]);
+  pts.push([.028,0]);
+  const blade=poly(pts);
+  for(let n=0;n<6;n++){ const y=.03+n*.022; blade.holes.push(poly([[.002,y],[.012,y+.012],[.022,y],[.022,y+.007],[.012,y+.019],[.002,y+.007]])); }
+  slab(blade,.008,steel);
+  slab(poly([[-.028,0],[-.035,.07],[-.046,.15],[-.044,.21],[-.026,.27],[.046,.34],[-.012,.265],[-.026,.2],[-.026,.14],[-.017,.06]]),.01,edge);
+  // balçak ve iki halka
+  part(k,.02,.12,.018,0,0,-.052,black);
+  for(const y of [-.068,.068]){ const r=new THREE.Mesh(new THREE.TorusGeometry(.015,.007,8,16).rotateY(Math.PI/2),black); r.position.set(0,y,-.052); k.add(r); }
+  // yivli ahşap kabza (yumruğa göre kısaltıldı)
+  cyl(k,.048,.13,0,0,.022,wood); for(let n=0;n<5;n++) cyl(k,.054,.012,0,0,-.028+n*.026,wood);
+  cyl(k,.064,.026,0,0,.098,black);
+  // sapı kavrayan siyah el: bıçağa bağlı olduğu için onunla birlikte döner
+  part(k,.03,.08,.104,.032,0,.03,glove); // avuç
+  for(let n=0;n<4;n++){ const z=-.008+n*.026; part(k,.072,.028,.023,0,-.037,z,glove); part(k,.024,.056,.023,-.035,-.01,z,glove); } // saran parmaklar
+  part(k,.03,.026,.064,-.008,.038,.002,glove); // başparmak sırtın üstünde
+  // uç ileriye (nişangâha doğru) bakar; testere sırtı üstte, keskin ağız altta
+  k.position.set(-.02,.04,-.04); k.rotation.set(.2,.2,-.4); k.updateMatrix();
+  // normal duruş: bıçak dik, uç yukarıda; saldırıda yukarıdaki (ileri dönük) poza geçer. El (grip) yerinde kalır.
+  const grip=V3(0,0,.05), atkQ=k.quaternion.clone(), idleQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2-.18,0,.65));
+  const hand=grip.clone().applyMatrix4(k.matrix);
+  // hazır tutuş: uç hafif öne ve içe eğik; nefes ve bilek oynamasıyla canlı durur
+  const liveQ=new THREE.Quaternion(), e=new THREE.Euler();
+  const pose=b=>{ const t=performance.now()/1000;
+    e.set(-.7+Math.sin(t*2.1)*.05+Math.sin(t*3.7)*.02, 0, .38+Math.sin(t*1.3)*.07, 'ZXY');
+    liveQ.setFromEuler(e).multiply(idleQ);
+    k.quaternion.slerpQuaternions(liveQ,atkQ,b); k.position.copy(grip).applyQuaternion(k.quaternion).negate().add(hand); };
+  // kol elden başlar
+  const a=new THREE.Group(); a.position.set(0,0,.07).applyMatrix4(k.matrix); a.rotation.set(.3,.4,0); g.add(a);
+  part(a,.1,.1,.36,0,0,.21,sleeve);
+  g.scale.setScalar(.85); wScene.add(g);
+  const guard=new THREE.Group(); wScene.add(guard); guard.visible=false;
+  part(guard,.075,.085,.032,0,0,0,glove); // avuç
+  for(let n=0;n<4;n++){ const x=-.028+n*.019; part(guard,.017,.05,.024,x,.066,-.004,glove).rotation.x=-.2; part(guard,.017,.034,.022,x,.096,-.022,glove).rotation.x=-1; }
+  part(guard,.022,.06,.024,.048,.01,-.006,glove).rotation.z=-.6; // başparmak
+  const arm=new THREE.Group(); arm.position.set(0,-.045,.005); arm.rotation.set(.75,-.3,0); guard.add(arm);
+  part(arm,.085,.085,.36,0,0,.18,sleeve);
+  weapons.push({name:'COMMANDO KNIFE',melee:true,size:1,maxRes:0,rate:.45,dmg:45,pellets:1,spread:0,reload:0,zoom:0,aimSpread:1,move:1.12,sightY:0,muzzleZ:0,model:g,pose,guard});
+  pose(0);
+}
+/* ---- Silah dengesi: tek tablo. fall:[tam hasarın bittiği m, en düşük hasarın başladığı m, en düşük çarpan] ---- */
+const BALANCE={
+  'SPARK':   {price:0,   dmg:24, rate:.2,   fall:[12,30,.7]},
+  'THORN':   {price:500, dmg:15, rate:.09,  fall:[8,25,.55]},
+  'ARBITER': {price:800, dmg:55, rate:.45,  fall:[15,35,.75]},
+  'BUZZ':    {price:1200,dmg:14, rate:.065, fall:[8,25,.55]},
+  'DOWNPOUR':{price:1800,dmg:17, rate:.075, fall:[10,30,.6]},
+  'BREACHER':{price:1800,dmg:13, rate:.85},
+  'CYCLONE': {price:2300,dmg:10, rate:.38},
+  'FALCON':  {price:2000,dmg:90, rate:1.1,  fall:[35,60,.9]},
+  'HARPOON': {price:2500,dmg:50, rate:.28,  fall:[30,55,.85]},
+  'TEMPEST': {price:2900,dmg:27, rate:.105, fall:[25,50,.85]},
+  'SLEDGE':  {price:3000,dmg:22, rate:.1,   fall:[20,45,.75]},
+  'DOOMSDAY':{price:4500,dmg:22, rate:.075, fall:[20,45,.75]},
+  'PINNACLE':{price:4700,dmg:150,rate:1.4}
+};
+for(const w of weapons){ delete w.fall; Object.assign(w,BALANCE[w.name]); }
+// Mesafeye bağlı hasar çarpanı (pompalıların kendi eğrisi var)
+function dmgAt(w,d){
+  if(w.pellets>1) return clamp(1.3-d/30,.3,1);
+  if(!w.fall) return 1;
+  const [a,b,min]=w.fall; return 1-(1-min)*clamp((d-a)/(b-a),0,1);
+}
+// Zırh hasarın en fazla %66'sını emer; oyuncu ve bot için aynı
+function soak(who,dmg){ const k=Math.min(who.armor,dmg*.66); who.armor-=k; return dmg-k; }
+let swing=0, swingDur=.3;
+function stab(heavy){
+  const w=weapons[cur]; cooldown=heavy?1:w.rate; swingDur=swing=heavy?.5:.28; sfx.step(true); hear('knife');
+  if(phase!=='fight') return;
+  const o=camera.position, d=V3(0,0,-1).applyQuaternion(camera.quaternion), p=foe.g.position;
+  const tb=rayBox(o,d,V3(p.x-.5,p.y,p.z-.5),V3(p.x+.5,p.y+1.52,p.z+.5)), th=rayBox(o,d,V3(p.x-.3,p.y+1.52,p.z-.3),V3(p.x+.3,p.y+1.95,p.z+.3));
+  const t=Math.min(tb,th); if(t>2.4||t>rayWorld(o,d,3)) return;
+  const back=Math.sin(foe.g.rotation.y)*(player.pos.x-p.x)+Math.cos(foe.g.rotation.y)*(player.pos.z-p.z)<0;
+  if(back) tip('SIRTTAN BIÇAKLAMA');
+  damageFoe((heavy?75:w.dmg)*(back?2:1)*(th<tb?1.5:1), th<tb, o.clone().addScaledVector(d,t), w.name);
+}
+// boş kovan havuzu
+const shells=Array.from({length:10},()=>{ const m=cyl(wScene,.016,.042,0,0,0,brass); m.visible=false; return {m,v:V3(),t:0}; });
+let shellI=0, ads=0, aiming=false, recoil=0, swayX=0, swayY=0, sprinting=false;
+const legs=new THREE.Group(); legs.visible=false; wScene.add(legs);
+for(const [x,y,z,yon] of [[.1,0,-.12,-.08],[-.13,-.01,.06,.2]]){
+  const b=new THREE.Group(); b.position.set(x,y,z); b.rotation.set(.22,yon,0); legs.add(b);
+  part(b,.13,.11,.52,0,0,-.18,sleeve); part(b,.14,.13,.17,0,.02,-.5,glove); part(b,.15,.035,.19,0,-.055,-.5,gm2);
+}
+const flash=new THREE.Mesh(new THREE.OctahedronGeometry(.06),basic(0xffd070)); flash.visible=false; wScene.add(flash);
+
+/* ===================== OYUNCU + RAKİP ===================== */
+const player={armor:0,crouch:0,slide:0,sl:0,slideCd:0,cHeld:false,sx:0,sz:0,pos:V3(),vel:V3(),yaw:0,pitch:0,hp:100,onGround:true};
+
+// Rakip: ileride çok oyunculuda bu kontrolün yerine ağdan gelen oyuncu konabilir
+const DIFF={
+  easy:  {view:38, speed:3.2, react:.7,  err:.075, dmgK:.4, slow:1.8,  track:5,  fov:50, hear:.7},
+  normal:{view:50, speed:4.3, react:.42, err:.045, dmgK:.55, slow:1.4, track:8,  fov:60, hear:1},
+  hard:  {view:65, speed:5.2, react:.25, err:.026, dmgK:.7, slow:1.15, track:13, fov:70, hear:1.25}
+};
+const foe={pers:'taktik', g:new THREE.Group(), hp:100, armor:0, credits:800, primary:null, sidearm:2};
+// Kişilikler: far/near çatışma mesafesi, cover sipere kaçma canı, hold gözden kaybedince bekleme (sn)
+const PERS={
+  agresif:  {ad:'Agresif',  speed:1.12, far:.55, near:.5, cover:20, hold:0,   look:.9,  flank:false},
+  savunmaci:{ad:'Savunmacı',speed:.92,  far:1.6, near:1.7,cover:70, hold:3.5, look:2.4, flank:false},
+  taktik:   {ad:'Taktiksel',speed:1,    far:1,   near:1,  cover:45, hold:.7,  look:1.6, flank:true}
+};
+const foeGun=()=>weapons[foe.primary??foe.sidearm];
+{
+  const body=lam({color:0xb04a3a}), dark=lam({color:0x2c3038}), eye=basic(0xffd040), vest=lam({color:0x4a3b32}), skin=lam({color:0xc08a68}), metal=lam({color:0x676e79});
+  foe.mat=body;
+  const add=(w,h,d,x,y,z,m,g=foe.g)=>part(g,w,h,d,x,y,z,m);
+  // gövde, yelek, cepler, sırt çantası
+  add(.58,.62,.34,0,1.18,0,body); add(.5,.42,.42,0,1.21,0,vest); add(.48,.16,.34,0,.82,0,dark); add(.5,.05,.37,0,.9,0,metal);
+  for(const x of [-.15,0,.15]) add(.11,.15,.07,x,1.08,.23,dark);
+  add(.4,.46,.16,0,1.2,-.29,dark); add(.02,.3,.02,.15,1.55,-.33,metal);
+  // boyun, yüz, maske, miğfer, gözlük
+  add(.16,.1,.16,0,1.52,0,skin); add(.3,.3,.3,0,1.69,0,skin); add(.32,.14,.32,0,1.6,.01,dark);
+  add(.38,.14,.38,0,1.84,-.01,body); add(.3,.05,.3,0,1.93,-.01,body); add(.4,.04,.42,0,1.77,.01,dark);
+  add(.32,.08,.04,0,1.72,.16,dark); add(.11,.04,.02,-.07,1.72,.185,eye); add(.11,.04,.02,.07,1.72,.185,eye);
+  // bacaklar kalçadan döner
+  foe.legs=[-.15,.15].map(x=>{ const l=new THREE.Group(); l.position.set(x,.76,0); foe.g.add(l);
+    add(.2,.38,.23,0,-.18,0,dark,l); add(.17,.34,.2,0,-.52,0,body,l); add(.19,.12,.07,0,-.37,.12,metal,l); add(.2,.14,.3,0,-.69,.04,vest,l); return l; });
+  // omuzluk ve silaha uzanan kollar
+  for(const x of [-1,1]){
+    add(.22,.16,.28,x*.4,1.43,0,vest);
+    const a=new THREE.Group(); a.position.set(x*.39,1.38,0); a.rotation.set(-.55,0,0); foe.g.add(a);
+    add(.14,.34,.17,0,-.16,0,body,a);
+    const f=new THREE.Group(); f.position.set(0,-.3,0); f.rotation.set(-.85,x<0?.8:-.1,0); a.add(f);
+    add(.12,.3,.13,0,-.13,0,body,f); add(.13,.11,.14,0,-.31,0,dark,f);
+  }
+  add(.11,.15,.5,.24,1.14,.4,dark); add(.06,.06,.34,.24,1.16,.8,metal); add(.08,.2,.1,.24,.99,.44,metal); add(.08,.12,.2,.24,1.14,.1,vest);
+  const shade=new THREE.Mesh(new THREE.CircleGeometry(.45,12), new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));
+  shade.rotation.x=-Math.PI/2; shade.position.y=.01; foe.g.add(shade);
+  scene.add(foe.g);
+}
+
+function resetFoe(){
+  Object.assign(foe,{wasLos:false,hold:0,flank:false,then:null,hp:+settings.foeHp,path:[],repath:0,seen:0,los:false,losT:0,shotT:0,burst:0,ammo:foeGun().size,reloadT:0,strafe:Math.random()<.5?1:-1,strafeT:1,cover:false,coverT:0,stepD:0,walk:0,last:V3(0,0,SPAWN),news:true,alert:0,look:0,looking:false,lookYaw:0,probes:2,aim:V3(0,1.2,SPAWN)});
+  foe.flinch=0; foe.g.rotation.order='YXZ'; foe.g.position.set(0,0,-SPAWN); foe.g.rotation.set(0,0,0);
+}
+// Bariyer açıkken rakip modeli de gizlenir (yarı saydam bariyerin ardından görünmesin)
+function setBarriers(on){
+  barriersOn=on; foe.g.visible=!on;
+  for(const m of barrierMeshes) m.visible=on;
+}
+/* ---- Botun algısı: görme ve duyma ---- */
+const HEAR={shot:70, run:18, slide:18, land:14, walk:9, reload:10, knife:6}; // metre
+function inView(cfg){
+  const p=foe.g.position, dx=player.pos.x-p.x, dz=player.pos.z-p.z;
+  if(Math.hypot(dx,dz)>cfg.view) return false;
+  const a=Math.atan2(dx,dz)-foe.g.rotation.y;
+  return Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<=cfg.fov*Math.PI/180;
+}
+// Ses duyulursa konum yaklaşık olarak öğrenilir: uzaktaki ses daha belirsizdir
+function hear(kind,error=.08){
+  if(phase!=='fight'||foe.los) return;
+  const p=foe.g.position, q=player.pos, d=Math.hypot(q.x-p.x,q.z-p.z);
+  const wall=!canSee(V3(p.x,p.y+1.65,p.z),V3(q.x,q.y+1.2,q.z));
+  if(d>HEAR[kind]*DIFF[settings.diff].hear*(wall&&kind!=='shot'?.65:1)) return;
+  if(wall) error*=1.8;
+  const e=d*error;
+  foe.last.set(clamp(q.x+rand(-e,e),-HALF+1,HALF-1), q.y, clamp(q.z+rand(-e,e),-HALF+1,HALF-1));
+  foe.news=true; foe.alert=2; foe.probes=2; foe.then=null;
+}
+// Aramada bakılacak nokta: önce son izin çevresi, sonra haritanın herhangi bir yeri
+function alertHit(){ // vurulunca yönü anlar, konumu tam bilemez
+  if(foe.los) return;
+  const e=foe.g.position.distanceTo(player.pos)*.12;
+  foe.last.set(clamp(player.pos.x+rand(-e,e),-HALF+1,HALF-1),player.pos.y,clamp(player.pos.z+rand(-e,e),-HALF+1,HALF-1));
+  foe.news=true; foe.alert=2; foe.probes=2; foe.then=null;
+}
+function searchPoint(){
+  const near=foe.probes>0; if(near) foe.probes--;
+  for(let i=0;i<40;i++){
+    const x=near?foe.last.x+rand(-10,10):rand(-HALF+2,HALF-2), z=near?foe.last.z+rand(-10,10):rand(-HALF+2,HALF-2);
+    if(Math.abs(x)<HALF-1 && Math.abs(z)<HALF-1 && open[cellOf(x,z)]) return cellOf(x,z);
+  }
+  return nearestOpen(foe.last.x,foe.last.z);
+}
+function spatial(p){
+  const d=p.distanceTo(camera.position);
+  const right=V3(1,0,0).applyQuaternion(camera.quaternion);
+  const wall=!canSee(camera.position, p.y<.5?V3(p.x,1.2,p.z):p);
+  return {v:clamp(1.2/(1+d/14)-.05,.06,1)*(wall?.55:1), cut:wall?550:clamp(9000*Math.exp(-d/30),900,9000), pan:p.clone().sub(camera.position).normalize().dot(right)*.8};
+}
+function moveFoe(dx,dz){
+  const p=foe.g.position;
+  let moved=0;
+  const go=(x,z)=>{
+    if(blocked(x,z,p.y,.36,.45)) return false;
+    const f=floorAt(x,z,p.y,.36,.45); if(p.y-f>.3) return false; // kenardan düşmez
+    p.set(x,f,z); return true;
+  };
+  if(go(p.x+dx,p.z)) moved+=Math.abs(dx);
+  if(go(p.x,p.z+dz)) moved+=Math.abs(dz);
+  foe.walk+=moved*3.2; foe.stepD+=moved;
+  return moved>.0001;
+}
+function followPath(speed,dt){
+  if(!foe.path.length) return false;
+  const p=foe.g.position, c=foe.path[0], dx=cellX(c)-p.x, dz=cellZ(c)-p.z, d=Math.hypot(dx,dz);
+  if(d<.2){ foe.path.shift(); return true; }
+  const s=Math.min(d,speed*dt);
+  if(!moveFoe(dx/d*s,dz/d*s)) foe.path=[];
+  return true;
+}
+function foeShoot(cfg){
+  const p=foe.g.position, w=foeGun(), q=player.pos;
+  const from=V3(p.x,p.y+1.45,p.z);
+  const aim=foe.aim.clone().sub(from).normalize();
+  const e=cfg.err+(Math.hypot(player.vel.x,player.vel.z)>6?cfg.err*.6:0);
+  aim.x+=rand(-e,e); aim.y+=rand(-e,e)*.7; aim.z+=rand(-e,e); aim.normalize();
+  const hy=q.y+1.5-.55*player.crouch;
+  const muzzle=V3(.24,1.16,.98).applyEuler(foe.g.rotation).add(p);
+  let total=0, headHit=false;
+  for(let n=0;n<w.pellets;n++){
+    const dir=aim.clone();
+    if(w.pellets>1){ dir.x+=rand(-w.spread,w.spread); dir.y+=rand(-w.spread,w.spread); dir.z+=rand(-w.spread,w.spread); dir.normalize(); }
+    const body=rayBox(from,dir,V3(q.x-.38,q.y,q.z-.38),V3(q.x+.38,hy,q.z+.38));
+    const head=rayBox(from,dir,V3(q.x-.2,hy,q.z-.2),V3(q.x+.2,hy+.35,q.z+.2));
+    const wall=rayWorld(from,dir,80), t=Math.min(body,head);
+    if(n<3) tracer(muzzle, from.clone().addScaledVector(dir,Math.min(t,wall)), 0xff7040);
+    if(t<wall&&head<body) headHit=true;
+    if(t<wall) total+=w.dmg*cfg.dmgK*(head<body?1.5:1)*dmgAt(w,t);
+    else if(wall<80) spark(from.clone().addScaledVector(dir,wall),0xff8040);
+  }
+  const s=spatial(from); muffled(s.cut,()=>sfx.foe(s.v,s.pan));
+  if(total>0) hurtPlayer(total,headHit);
+}
+/* ---- Bot ekonomisi: oyuncuyla aynı para, fiyat ve kayıp kuralları ---- */
+function foeBuy(){
+  const pay=i=>{ foe.credits-=weapons[i].price; if(weapons[i].side) foe.sidearm=i; else foe.primary=i; };
+  const pick=l=>l[Math.random()*l.length|0];
+  if(foe.primary===null){
+    const budget=foe.credits-(foe.armor<50?ARMOR:0);
+    const can=weapons.map((w,i)=>i).filter(i=>{ const w=weapons[i]; return !w.side&&!w.melee&&w.price<=budget; });
+    if(can.length){ // bütçeye yakın silahlar arasından seç
+      const top=Math.max(...can.map(i=>weapons[i].price));
+      pay(pick(can.filter(i=>weapons[i].price>=top*.7)));
+    }
+  }
+  if(foe.armor<50&&foe.credits>=ARMOR){ foe.credits-=ARMOR; foe.armor=50; }
+  if(foe.primary===null&&weapons[foe.sidearm].price===0){
+    const can=weapons.map((w,i)=>i).filter(i=>weapons[i].side&&weapons[i].price>0&&weapons[i].price<=foe.credits);
+    if(can.length) pay(pick(can));
+  }
+}
+function reward(money,won){ return Math.min(Math.max(9000,+settings.money),money+(won?3000:1900)); }
+const _eye=V3();
+function updateFoe(dt){
+  const cfg=DIFF[settings.diff], per=PERS[foe.pers], speed=cfg.speed*per.speed, p=foe.g.position;
+  const dx=player.pos.x-p.x, dz=player.pos.z-p.z, dist=Math.hypot(dx,dz);
+  if(foe.blind>0){ foe.blind-=dt; foe.seen=0; foe.los=false; return; }
+  if(phaseT<-6) botThrow();
+  // görüş her karede denetlenir: duvar arkasındaki oyuncu takip edilemez
+  _eye.set(p.x,p.y+1.65,p.z);
+  foe.los=inView(cfg) && (canSee(_eye,camera.position) || canSee(_eye,V3(player.pos.x,player.pos.y+1-.55*player.crouch,player.pos.z))) && !smoked(_eye,camera.position);
+  if(foe.los!==!!foe.wasLos){ bark(foe.los?'gor':'kayip'); foe.wasLos=foe.los; }
+  if(foe.los){ foe.last.copy(player.pos); foe.hold=per.hold; foe.flank=per.flank; foe.then=null; }
+  foe.alert=Math.max(0,foe.alert-dt);
+  // tepki birikimi eşiğin biraz üstünde sınırlı, görüş kesilince hızla söner
+  if(foe.los) foe.seen=Math.min(foe.seen+dt, cfg.react+.05);
+  else foe.seen=Math.max(0,foe.seen-dt*1.5);
+  // Nişan hedefi gecikmeli takip eder; görmüyorsa son bilinen noktaya bakar
+  const tgt=foe.los?player.pos:foe.last;
+  foe.aim.lerp(_eye.set(tgt.x,tgt.y+1.2-(foe.los?.5*player.crouch:0),tgt.z), Math.min(1,dt*cfg.track));
+
+  if(foe.reloadT>0){ foe.reloadT-=dt; if(foe.reloadT<=0) foe.ammo=foeGun().size; }
+  foe.coverT-=dt;
+  const start=p.x, startZ=p.z;
+
+  // Canı azken veya şarjör değiştirirken bazen sipere kaçar
+  if(!foe.cover && foe.los && foe.coverT<=0 && (foe.hp<per.cover||(foe.reloadT>0&&foe.pers!=='agresif'))){
+    foe.path=findCover(nearestOpen(p.x,p.z),V3(foe.last.x,foe.last.y+1.65,foe.last.z)); foe.cover=foe.path.length>0; foe.coverT=5;
+  }
+  if(foe.cover){
+    if(!followPath(speed*1.1,dt) && (foe.coverT<3.5)){ foe.cover=false; foe.news=true; }
+  } else if(foe.los){
+    foe.path=[]; foe.news=true; foe.looking=false; foe.probes=2;
+    foe.strafeT-=dt;
+    if(foe.strafeT<=0){ foe.strafe*=-1; foe.strafeT=rand(.5,1.4); }
+    const fx=dx/(dist||1), fz=dz/(dist||1), gw=foeGun(), far=gw.pellets>1?7:gw.scope?28:13, near=gw.pellets>1?3:gw.scope?14:6, push=dist>far*per.far?1:dist<near*per.near?-.7:0;
+    const s=speed*.7*dt;
+    if(!moveFoe((fz*foe.strafe+fx*push)*s, (-fx*foe.strafe+fz*push)*s)) foe.strafe*=-1;
+  } else if(foe.hold>0){                     // köşeyi tutup son görülen yeri izler
+    foe.hold-=dt; foe.alert=Math.max(foe.alert,.1);
+  } else if(foe.news){                       // yeni iz: son bilinen noktaya git
+    foe.news=false; foe.looking=false;
+    const here=nearestOpen(p.x,p.z), goal=nearestOpen(foe.last.x,foe.last.z);
+    let path=null;
+    if(foe.flank){                           // taktik: önce yandan dolaş
+      foe.flank=false;
+      const fx=foe.last.x-p.x, fz=foe.last.z-p.z, l=Math.hypot(fx,fz)||1, yon=Math.random()<.5?-1:1;
+      const side=nearestOpen(foe.last.x-fz/l*9*yon,foe.last.z+fx/l*9*yon), yol=findPath(here,side);
+      if(yol.length){ path=yol; foe.then=goal; }
+    }
+    foe.path=path||findPath(here,goal);
+  } else if(foe.path.length){
+    followPath(foe.probes===2?speed:speed*.7,dt);   // ararken daha temkinli
+  } else if(foe.then!==null){
+    foe.path=findPath(nearestOpen(p.x,p.z),foe.then); foe.then=null;
+  } else if(!foe.looking){                   // vardı: etrafı kolaçan et
+    foe.looking=true; foe.look=per.look; foe.lookYaw=foe.g.rotation.y;
+  } else {
+    foe.look-=dt;
+    if(foe.look<=0){ foe.looking=false; foe.path=findPath(nearestOpen(p.x,p.z), searchPoint()); }
+  }
+
+  // Ateş
+  foe.shotT-=dt;
+  if(foe.los && foe.seen>cfg.react && foe.reloadT<=0 && foe.shotT<=0){
+    const w=foeGun();
+    if(foe.burst<=0) foe.burst=w.auto?3+(Math.random()*4|0):1;
+    foeShoot(cfg); foe.ammo--; foe.burst--;
+    foe.shotT=foe.burst>0?w.rate*cfg.slow:w.rate*cfg.slow+(w.auto?rand(.2,.5):rand(.05,.25));
+    if(foe.ammo<=0){ foe.reloadT=w.reload; foe.burst=0; bark('sarjor'); }
+  }
+
+  // Yön, bacak ve ayak sesi
+  const moved=p.x!==start||p.z!==startZ;
+  let face=foe.g.rotation.y;
+  if(foe.los||foe.alert>0) face=Math.atan2(foe.last.x-p.x,foe.last.z-p.z);
+  else if(moved) face=Math.atan2(p.x-start,p.z-startZ);
+  else if(foe.looking) face=foe.lookYaw+Math.sin((per.look-foe.look)/per.look*Math.PI*2)*1.8;
+  const diff=Math.atan2(Math.sin(face-foe.g.rotation.y),Math.cos(face-foe.g.rotation.y));
+  foe.g.rotation.y+=diff*Math.min(1,dt*10);
+  const swing=(p.x!==start||p.z!==startZ)?Math.sin(foe.walk)*.6:0;
+  foe.legs[0].rotation.x=swing; foe.legs[1].rotation.x=-swing;
+  if(foe.stepD>1.9){ foe.stepD=0; const s=spatial(V3(p.x,p.y+1.2,p.z)); muffled(s.cut,()=>sfx.foeStep(s.v,s.pan)); }
+}
+
+/* ===================== MAÇ / TUR ===================== */
+let state='menu', phase='count', phaseT=0, round=0, myScore=0, foeScore=0, lastCount=0;
+let cur=0, cooldown=0, reloadT=0, switchT=0, kick=0, flashT=0, bloom=0, bobT=0, stepAcc=0;
+let dmgFlash=0, hitT=0, dirT=0, tipT=0, msgT=0, dirAngle=0;
+const keys={}; let firing=false, queued=0;
+
+function banner(s,t=1.5){ $('msg').textContent=s; msgT=t; }
+function tip(s){ $('tip').textContent=s; tipT=1.4; }
+
+function newRound(){
+  round++;
+  if(player.hp<=0) inv={he:0,smoke:0,flash:0};
+  clearNades();
+  player.pos.set(0,0,SPAWN); player.vel.set(0,0,0); player.yaw=0; player.pitch=0; player.hp=+settings.myHp; player.onGround=true; player.crouch=0; player.slide=0; player.sl=0; player.slideCd=0; player.cHeld=false; ads=0; aiming=false; recoil=0; shells.forEach(e=>e.m.visible=false);
+  for(const w of weapons){ w.mag=w.size; w.res=w.maxRes; w.cd=0; }
+  reloadT=0; cooldown=0; kick=0; bloom=0; spray.n=spray.x=spray.y=0; dmgFlash=0; dirT=0; hitT=0; tipT=0; firing=false;
+  deathT=shakeT=0; queued=0; $('fx').textContent=''; foeBuy(); resetFoe(); setBarriers(true); updateCamera();
+  for(const p of [tracers,sparks]) p.list.forEach(e=>e.m.visible=false);
+  shopStart={credits,primary,sidearm,armor:player.armor,inv:{...inv}};
+  phase='buy'; phaseT=+settings.buyTime; lastCount=0; setBuy(false); tip('');
+  if(primary===null) switchWeapon(sidearm);
+  banner('SATIN ALMA — B',2);
+}
+function newMatch(){
+  round=0; inv={he:0,smoke:0,flash:0}; player.hp=+settings.myHp; resetStats(); $('feed').textContent=''; myScore=0; foeScore=0; credits=+settings.money; primary=null; sidearm=2; player.armor=0;
+  Object.assign(foe,{credits:+settings.money,primary:null,sidearm:2,armor:0});
+  for(const k in cheats) if(cheats[k]) toggle(k);
+  $('log').textContent='';
+  foe.pers=PERS[settings.pers]?settings.pers:Object.keys(PERS)[Math.random()*3|0]; say('Bot: '+PERS[foe.pers].ad);
+  switchWeapon(sidearm); newRound();
+}
+function endRound(won){
+  if(phase!=='fight') return;
+  if(won) myScore++; else foeScore++;
+  phase='over'; phaseT=2.2; firing=false;
+  credits=reward(credits,won); say('+'+(won?3000:1900)+' kredi');
+  foe.credits=reward(foe.credits,!won);
+  if(won){ foe.primary=null; foe.sidearm=2; foe.armor=0; }
+  if(!won){ primary=null; sidearm=2; player.armor=0; }
+  banner(won?'TURU KAZANDIN':'TURU KAYBETTİN',2.2);
+  won?sfx.win():sfx.lose(); if(!won){ barkT=0; bark('kazan'); }
+  if(!won) player.vel.set(0,0,0);
+  if(won){ stats.k++; killFeed('SEN',lastKill?.name??'KOMUT','RAKİP',lastKill?.head); }
+  else { stats.d++; killFeed(lastKill.self?'SEN':'RAKİP',lastKill.name,'SEN',lastKill.head); }
+  deathT=.001; lastKill=null;
+}
+function endMatch(){
+  state='end'; firing=false; closeChat(); setBuy(false,false); $('timer').textContent=''; $('scope').hidden=true;
+  const won=myScore>foeScore;
+  $('endTitle').textContent=won?'ZAFER':'YENİLGİ';
+  $('endTitle').style.color=won?'#6fe39a':'#ff5a5a';
+  $('summary').textContent=`SEN ${myScore} — ${foeScore} RAKİP`;
+  const acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  $('stats').innerHTML=[['Öldürme',stats.k],['Ölüm',stats.d],['Kafa vuruşu',stats.hs],['İsabet oranı','%'+acc],['Verilen hasar',Math.round(stats.dealt)],['Alınan hasar',Math.round(stats.taken)]].map(([n,v])=>`<span>${n}</span><b>${v}</b>`).join('');
+  $('hud').classList.add('hidden'); show('mEnd');
+  if(document.pointerLockElement) document.exitPointerLock();
+}
+
+/* ===================== EKONOMİ / SATIN ALMA ===================== */
+let credits=800, primary=null, sidearm=2, buyOpen=false;
+const cheats={};
+const ARMOR=1000;
+// Kategori: [ad, silah indeksleri]
+const CATS=[['Tabanca',[2,6,3]],['Hafif makineli',[7,4]],['Pompalı',[1,8]],['Tüfek',[9,0]],['Keskin nişancı',[10,5]],['Ağır',[11,12]]];
+// Teknik silüetler (120x44, namlu sağda)
+const ART={
+  2:'M38 12H82V20H62L58 24H54L52 38H40L44 20H38Z M54 20V24',
+  6:'M34 12H80V14H90V18H80V20H62V40H54L52 30L50 36H40L44 20H34Z',
+  3:'M40 13H98V18H64V22Q60 28 52 24L48 38H36L42 22L36 16Z M50 17a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+  7:'M26 14H78V17H92V21H78V25H64V40H56V25H46L42 36H34L36 25H26Z',
+  4:'M14 14H30V12H82V17H104V21H82V26H70L74 42H65L60 26H50L46 38H38L40 26H30V22L14 30Z',
+  1:'M6 18L30 14H62V12H112V17H62V19H108V23H92V27H72V23H52L46 34H38L40 24L8 32Z',
+  8:'M8 16H30L36 11H74V14H110V20H74V24H66a9 9 0 1 1-18 0H44L40 36H32L34 24L8 30Z',
+  9:'M6 17H34V13H44V8H68V13H82V17H116V20H82V23H62L64 34H56L52 23H46L42 36H34L36 24L6 30Z',
+  0:'M6 17L28 15V13H84V11H88V17H114V21H86V24H66Q68 34 76 40L66 42Q58 34 56 24H48L44 37H36L38 24L6 30Z',
+  10:'M4 20L30 17H44V15H74V19H116V22H64V26H54L50 36H42L44 27L4 32Z M46 7H74V12H46Z M52 12V15 M68 12V15',
+  5:'M2 18H28L34 16H76V18H108V16H118V24H108V22H70V26H62V34H54V26H48L44 38H36L38 27L2 33Z M40 5H80V8H76V12H44V8H40Z M50 12V16 M70 12V16 M86 22L78 42 M90 22L98 42',
+  11:'M4 15H32V11H84V15H114V20H84V26H76V40H52V26H46L42 38H34L36 25L4 29Z M92 20L84 40 M96 20L104 40',
+  12:'M4 17H26V10H42V6H62V10H80V13H116V17H92V20H116V24H80V28H74a11 11 0 1 1-22 0H46L40 40H32L34 27L4 31Z M57 28a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
+  13:'M6 20H38V14A4 4 0 1 1 46 14H50L54 17H62L65 14L68 17L71 14L74 17L77 14L80 17H86L90 12Q104 14 117 6Q108 26 90 30H50V34A4 4 0 1 1 42 34V30H6Z M46 20V30 M50 19V30',
+  armor:'M46 6L54 10H66L74 6L84 12L78 20V38L60 42L42 38V20L36 12Z M48 24H72 M48 31H72'
+};
+const LINES={13:'M12 20V30 M19 20V30 M26 20V30 M33 20V30 M58 20L61 22L58 24 M66 20L69 22L66 24 M74 20L77 22L74 24',0:'M30 17H82 M44 13V10 M90 17V21 M95 17V21 M46 25H56 M48 28L46 36',1:'M34 17H60 M70 17V26 M76 17V26 M82 17V26 M88 17V26',2:'M42 16H80 M46 13V19 M50 13V19 M54 22Q58 30 50 30',3:'M64 16H96 M46 28L42 36 M60 12V22',4:'M36 16H80 M88 17V21 M94 17V21 M62 30H70 M63 35H72',5:'M36 22H106 M46 28H60 M56 16L62 12 M110 18V24',9:'M40 17H80 M70 13V22 M76 13V22 M50 28H62',10:'M32 21H112 M46 30H60 M58 7V4H62V7',11:'M34 19H82 M54 30H76 M54 34H76 M88 15V20 M100 15V20'};
+const svg=k=>`<svg viewBox="0 0 120 44" aria-hidden="true"><path d="${ART[k]}"/><path class="ln" d="${LINES[k]||LINES[{6:2,7:4,8:1,12:11}[k]]||''}"/></svg>`;
+let pickCat=0, shopStart=null;
+/* ===================== BOMBALAR ===================== */
+const NADES={he:{name:'EL BOMBASI',price:300,max:1,fuse:2.2,col:0x3f5a2e,key:7},
+  smoke:{name:'SİS BOMBASI',price:300,max:1,fuse:1.8,col:0x8a9296,key:8},
+  flash:{name:'FLAŞ BOMBASI',price:200,max:2,fuse:1.5,col:0xd8dde0,key:9}};
+let inv={he:0,smoke:0,flash:0}, nadeSel='he', flying=[], fogs=[], blasts=[], throwCd=0, whiteT=0;
+const ballGeo=new THREE.SphereGeometry(1,12,9);
+function ball(color,opacity=1){
+  const m=new THREE.Mesh(ballGeo,new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1}));
+  scene.add(m); return m;
+}
+function drop(o){ scene.remove(o.m); o.m.material.dispose(); }
+function clearNades(){ [...flying,...fogs,...blasts].forEach(drop); flying=[]; fogs=[]; blasts=[]; throwCd=whiteT=0; foe.blind=0; foe.threw=false; holding=false; }
+function buyNade(k){
+  const n=NADES[k];
+  if(phase!=='buy'||inv[k]>=n.max||(!cheats.para&&credits<n.price)) return;
+  if(!cheats.para) credits-=n.price;
+  inv[k]++; nadeSel=k; sfx.beep(880); renderBuy();
+}
+function nadeCard(k){
+  const n=NADES[k], full=inv[k]>=n.max, b=document.createElement('button');
+  b.className='item'+(inv[k]?' have':''); b.disabled=!full&&!cheats.para&&credits<n.price; b.onclick=()=>buyNade(k);
+  b.innerHTML=`<kbd>${n.key}</kbd><span>${inv[k]}/${n.max} · ${n.price} ¤</span><span>${n.name}</span>`;
+  return b;
+}
+function nextNade(){
+  const k=Object.keys(NADES), at=k.indexOf(nadeSel);
+  for(let i=1;i<=3;i++){ const c=k[(at+i)%3]; if(inv[c]){ nadeSel=c; tip(NADES[c].name+' — G ile at'); return; } }
+  tip('Bomban yok — satın alma aşamasında B');
+}
+function throwNade(){
+  if(phase!=='fight'||throwCd>0) return;
+  if(!inv[nadeSel]) nadeSel=Object.keys(NADES).find(k=>inv[k])||nadeSel;
+  if(!inv[nadeSel]){ tip('Bomban yok'); return; }
+  inv[nadeSel]--; throwCd=.8;
+  const n=NADES[nadeSel], m=ball(n.col);
+  m.scale.setScalar(.12); m.position.copy(camera.position);
+  const v=throwVel();
+  flying.push({type:nadeSel,m,v,t:n.fuse}); sfx.step(true);
+}
+const inSolid=p=>solids.some(s=>p.x>s.min.x-.1&&p.x<s.max.x+.1&&p.y>s.min.y-.1&&p.y<s.max.y+.1&&p.z>s.min.z-.1&&p.z<s.max.z+.1);
+// a-b doğru parçası bir sis küresinden geçiyor mu
+function smoked(a,b){
+  const d=b.clone().sub(a), l=d.lengthSq()||1;
+  return fogs.some(f=>{ const t=Math.max(0,Math.min(1,f.m.position.clone().sub(a).dot(d)/l)); return a.clone().addScaledVector(d,t).distanceTo(f.m.position)<f.r*.9; });
+}
+function explode(g){
+  const p=g.m.position.clone(); p.y+=.2;
+  const foeAt=foe.g.position.clone(); foeAt.y+=1.2;
+  const eye=camera.position;
+  if(g.type==='smoke'){
+    const m=ball(0x9aa0a3,.96); m.position.copy(p); m.position.y+=1.2; fogs.push({m,r:4.5,t:14,age:0});
+    noise(.9,.25,900); return;
+  }
+  const m=ball(g.type==='he'?0xff9a30:0xffffff,.8); m.position.copy(p); blasts.push({m,t:.25,r:g.type==='he'?4:1.5});
+  if(g.type==='he'){
+    noise(.6,.9,300);
+    const hurt=at=>{ const d=p.distanceTo(at); return d<8&&canSee(p,at)?Math.min(100,130*(1-d/8)):0; };
+    const f=hurt(foeAt), me=hurt(eye);
+    if(f&&phase==='fight') damageFoe(f,false,foeAt,NADES.he.name);
+    if(me) hurtPlayer(me*.6,false,NADES.he.name,p,!g.bot);
+    return;
+  }
+  noise(.25,.7,4000);
+  const sees=at=>p.distanceTo(at)<30&&canSee(p,at)&&!smoked(p,at);
+  if(sees(eye)){
+    const facing=camera.getWorldDirection(V3()).dot(p.clone().sub(eye).normalize());
+    whiteT=facing>.3?3:1;
+  }
+  if(sees(foeAt)){ foe.blind=3; tip('RAKİP KÖR OLDU'); }
+}
+function stepNade(p,v,h){
+  v.y-=18*h;
+  for(const k of ['x','y','z']){
+    const old=p[k]; p[k]+=v[k]*h;
+    if(inSolid(p)||(k==='y'&&p.y<.12)||(k!=='y'&&Math.abs(p[k])>HALF-.2)){ p[k]=old; v[k]*=-.4; if(k==='y'){ v.x*=.75; v.z*=.75; } }
+  }
+}
+function throwVel(){ const v=camera.getWorldDirection(V3()).multiplyScalar(19); v.y+=3.5; return v; }
+function botThrow(){
+  const p=foe.g.position, d=Math.hypot(foe.last.x-p.x,foe.last.z-p.z);
+  if(foe.threw||foe.los||settings.diff==='easy'||d<9||d>24||Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<9) return;
+  const m=ball(NADES.he.col), T=1.4; m.scale.setScalar(.12); m.position.set(p.x,p.y+1.7,p.z);
+  const v=V3((foe.last.x-p.x)/T,(foe.last.y-m.position.y)/T+9*T,(foe.last.z-p.z)/T);
+  flying.push({type:'he',m,v,t:1.7,bot:true}); foe.threw=true; tip('RAKİP BOMBA ATTI!'); sfx.beep(300);
+}
+function updateNades(dt){
+  throwCd-=dt;
+  for(const g of [...flying]){
+    for(let i=0;i<4;i++) stepNade(g.m.position,g.v,dt/4);
+    if((g.t-=dt)<=0){ flying.splice(flying.indexOf(g),1); drop(g); explode(g); }
+  }
+  for(const f of [...fogs]){
+    f.age+=dt; f.t-=dt; f.m.scale.setScalar(f.r*Math.min(1,f.age/.8)); f.m.material.opacity=.96*Math.min(1,f.t/2);
+    if(f.t<=0){ drop(f); fogs.splice(fogs.indexOf(f),1); }
+  }
+  for(const b of [...blasts]){
+    b.t-=dt; b.m.scale.setScalar(b.r*(1-Math.max(0,b.t)/.25)+.1);
+    if(b.t<=0){ drop(b); blasts.splice(blasts.indexOf(b),1); }
+  }
+  whiteT=Math.max(0,whiteT-dt);
+  $('white').style.opacity=Math.min(1,whiteT/1.2);
+  $('haze').style.opacity=fogs.some(f=>camera.position.distanceTo(f.m.position)<f.m.scale.x)?.9:0;
+  set('nades',Object.keys(NADES).filter(k=>inv[k]).map(k=>(k===nadeSel?'▶ ':'')+NADES[k].name+' ×'+inv[k]).join('   '));
+}
+
+function card(i,key){
+  const armor=i<0, w=weapons[i], price=armor?ARMOR:w.price;
+  const have=armor?player.armor>=50:i===primary||i===sidearm;
+  const b=document.createElement('button'); b.className='item'+(have?' have':'');
+  b.disabled=!have&&!cheats.para&&credits<price; b.onclick=()=>{ if(!have) buy(i,price); };
+  b.innerHTML=`<kbd>${key}</kbd>${svg(armor?'armor':i)}<span>${have?'MEVCUT':price?price+' ¤':'ÜCRETSİZ'}</span><span>${armor?'ZIRH':w.name}</span>`;
+  b.onmouseenter=b.onfocus=()=>showInfo(i);
+  return b;
+}
+function showInfo(i){
+  const a=$('buy').querySelector('aside'); if(!a) return;
+  if(i<0){ a.innerHTML='<h5>ZIRH | SAVUNMA</h5><p class="muted">50 zırh puanı. Alınan hasarın bir kısmını emer (en fazla %66).</p>'; return; }
+  const w=weapons[i], k=w.melee, type=k?'BIÇAK':CATS.find(c=>c[1].includes(i))[0];
+  const box=(l,v,p)=>`<div>${l}<b>${v}</b><i style="width:${clamp(p*100,5,100)}%"></i></div>`;
+  const dmg=m=>Math.round(w.dmg*m), far=dmgAt(w,25), near=dmgAt(w,10), x=w.pellets>1?' ×'+w.pellets:'';
+  const row=(l,m)=>`<tr><td>${l}</td><td>${dmg(m*near)}${x}</td><td>${k?'—':dmg(m*far)+x}</td></tr>`;
+  a.innerHTML=`<h5>${w.name} | ${type}</h5><div class="muted">${w.auto?'Otomatik':'Tek atış'}</div><div class="stats">`+
+    box('KOŞMA HIZI',(7.8*(w.move||1)).toFixed(2)+' m/sn',(w.move||1)/1.2)+box('ATIŞ HIZI',(1/w.rate).toFixed(2)+' /sn',1/w.rate/15)+
+    (k?'':box('DOLDURMA',w.reload+' sn',1-w.reload/5)+box('ŞARJÖR',w.size,w.size/100)+box('YEDEK MERMİ',w.maxRes,w.maxRes/120)+box('SAÇILMA',(Math.atan(w.spread)*57.3).toFixed(2)+'°',1-w.spread/.07))+
+    `</div><table><tr><td>HASAR</td><td>${k?'Sol tık':'10 m'}</td><td>${k?'':'25 m'}</td></tr>${row('Kafa',k?1.5:2)}${row('Gövde',1)}</table>${w.fall?`<p class="muted">Hasar ${w.fall[0]} m sonrası düşer; ${w.fall[1]} m ve ötesinde %${Math.round(w.fall[2]*100)}.</p>`:''}<p class="muted">${k?'Sağ tık: ağır saplama (75). Sırttan vuruş 2 kat.':'Sağ tık: '+(w.scope?'dürbün':'nişan')+', '+(1/(1-w.zoom)).toFixed(2)+'x yakınlaştırma'}</p>`;
+}
+function renderBuy(){
+  const box=$('buy');
+  box.innerHTML=`<div class="wrap"><div class="top"><span class="me">SEN ${myScore}</span><span id="bTime">0:${String(Math.max(0,Math.ceil(phaseT))).padStart(2,'0')}</span><span class="foe">${foeScore} RAKİP</span><button class="x" aria-label="Kapat">✕</button></div>
+  <div class="main"><div class="me-panel"><div class="box"><b>Sen</b><br>${svg(sidearm)}${primary===null?'':svg(primary)}<div class="muted">${player.armor>0?'Zırh '+Math.ceil(player.armor):'Zırh yok'}</div><div class="money">${cheats.para?'∞':credits} ¤</div></div>
+  <div class="muted">SIRADAKİ TUR EN AZ: <b>${Math.min(9000,credits+1900)} ¤</b><br>Galibiyette: ${Math.min(9000,credits+3000)} ¤</div><div class="muted">${pickCat?'Silah numarasına bas (Esc: geri)':'Kategori, sonra silah numarası. B: kapat'}</div></div>
+  <div><div class="cols"></div><footer></footer></div><aside></aside></div></div>`;
+  const cols=box.querySelector('.cols');
+  const col=()=>cols.appendChild(document.createElement('section'));
+  const titles=['BEYLİK SİLAHLAR','HAFİF MAKİNELİLER','POMPALI TÜFEKLER','TÜFEKLER','KESKİN NİŞANCI','MAKİNELİ TÜFEKLER'];
+  let sec;
+  CATS.forEach(([,list],c)=>{
+    if([0,1,3,4].includes(c)) sec=col();
+    const h=document.createElement('h4'); h.textContent=titles[c]+' · '+(c+1); if(pickCat===c+1) h.style.color='#4fe0bb';
+    sec.append(h,...list.map((i,n)=>card(i,(c+1)+'-'+(n+1))));
+  });
+  const d=col(); d.innerHTML='<h4>SAVUNMA</h4>'; d.append(card(-1,'Z'),...Object.keys(NADES).map(nadeCard));
+  const k=document.createElement('button'); k.className='have'; k.innerHTML=svg(KNIFE)+'COMMANDO KNIFE · 3'; k.onmouseenter=k.onfocus=()=>showInfo(KNIFE);
+  const r=document.createElement('button'); r.textContent='BU TURUN ALIMLARINI GERİ AL (X)'; r.onclick=refund;
+  box.querySelector('footer').append(k,r);
+  box.querySelector('.x').onclick=()=>setBuy(false);
+  showInfo(cur);
+}
+function buy(i,c){
+  if(phase!=='buy'||(!cheats.para&&credits<c)) return;
+  if(!cheats.para) credits-=c;
+  if(i<0) player.armor=50;
+  else { const w=weapons[i]; if(w.side) sidearm=i; else primary=i; w.mag=w.size; w.res=w.maxRes; switchWeapon(i); }
+  sfx.beep(880); renderBuy();
+}
+function refund(){
+  if(phase!=='buy'||!shopStart) return;
+  ({credits,primary,sidearm}=shopStart); inv={...shopStart.inv}; player.armor=shopStart.armor;
+  switchWeapon(primary??sidearm); renderBuy();
+}
+function buyKey(e){
+  e.preventDefault();
+  if(e.repeat) return;
+  if(e.code==='Escape'){ if(pickCat){ pickCat=0; renderBuy(); } else setBuy(false); return; }
+  if(e.code==='KeyX') return refund();
+  if(e.code==='KeyZ'){ if(player.armor<50) buy(-1,ARMOR); return; }
+  const n=+(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)||[])[1];
+  if(!n) return;
+  const nk=Object.keys(NADES).find(k=>NADES[k].key===n);
+  if(!pickCat&&nk) return buyNade(nk);
+  if(!pickCat){ if(n<=CATS.length){ pickCat=n; renderBuy(); } return; }
+  const i=CATS[pickCat-1][1][n-1];
+  if(i===undefined) return;
+  pickCat=0;
+  if(i!==primary&&i!==sidearm) buy(i,weapons[i].price);
+  renderBuy();
+}
+function setBuy(open,relock=true){
+  if(open===buyOpen) return;
+  buyOpen=open; pickCat=0; $('buy').hidden=!open; firing=aiming=false;
+  for(const k in keys) keys[k]=false;
+  if(open){ renderBuy(); if(document.pointerLockElement) document.exitPointerLock(); }
+  else if(relock) lock();
+}
+
+/* ===================== SOHBET / HİLELER ===================== */
+function say(t){
+  const d=document.createElement('div'); d.textContent=t; $('log').append(d);
+  while($('log').children.length>6) $('log').firstChild.remove();
+  setTimeout(()=>d.remove(),8000);
+}
+function setWall(on){ foe.g.traverse(o=>{ if(o.material){ o.material.depthTest=!on; o.renderOrder=on?10:0; } }); }
+function command(t){
+  if(t[0]!=='/') return say('Sen: '+t);
+  const c=t.slice(1).trim().toLowerCase();
+  if(c==='yardim'||c==='help') return say('/ghost /para /mermi /god /wallhack /hiz /oldur /sifirla');
+  if(c==='oldur'){ if(phase!=='fight') return say('Sadece çatışma sırasında.'); foe.hp=0; return endRound(true); }
+  if(c==='sifirla'){ for(const k in cheats) if(cheats[k]) toggle(k); return say('Tüm hileler kapandı.'); }
+  if(!['ghost','para','mermi','god','wallhack','hiz'].includes(c)) return say('Bilinmeyen komut: /yardim');
+  toggle(c); say(c.toUpperCase()+(cheats[c]?' AÇIK':' KAPALI'));
+}
+function toggle(c){
+  cheats[c]=!cheats[c];
+  if(c==='wallhack') setWall(cheats[c]);
+  if(c==='ghost'&&!cheats[c]){ const p=player.pos; if(p.y>.1||blocked(p.x,p.z,0,.38,.45)) p.set(0,0,SPAWN); }
+  if(buyOpen) renderBuy();
+}
+function openChat(start){
+  const i=$('cin'); i.hidden=false; i.value=start; firing=aiming=false;
+  for(const k in keys) keys[k]=false; i.focus();
+}
+function closeChat(){ $('cin').hidden=true; $('cin').blur(); }
+$('cin').addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){ const t=e.target.value.trim(); closeChat(); if(t) command(t); }
+  else if(e.key==='Escape') closeChat();
+});
+
+/* ===================== ATEŞ ===================== */
+// Valorant tarzı geri tepme: ilk mermiler isabetli, sonra desen önce yukarı tırmanır, ardından sağa-sola süpürür
+const spray={n:0,age:9,yon:1,x:0,y:0};
+function pattern(w,n){
+  const y=Math.min(.17,Math.min(n,9)*w.climb*1.15);
+  const x=n>6?Math.sin((n-6)*.5)*w.climb*5*Math.min(1,(n-6)/3)*spray.yon:0;
+  const k=(1-player.crouch*.25)*(1-ads*.15); return [x*k,y*k];
+}
+function updateSpray(w,dt){
+  spray.age+=dt;
+  if(spray.age>w.rate+.07) spray.n=Math.max(0,spray.n-dt*Math.max(14,spray.n*7)); // tetiği bırakınca toparlanır
+  const [x,y]=w.melee?[0,0]:pattern(w,spray.n), a=Math.min(1,dt*16);
+  spray.x+=(x-spray.x)*a; spray.y+=(y-spray.y)*a;
+}
+let stats={}, lastKill=null, deathT=0, shakeT=0;
+function resetStats(){ stats={k:0,d:0,hs:0,shots:0,hits:0,dealt:0,taken:0}; }
+function popup(cls,text,x,y){
+  const e=document.createElement('div'); e.className=cls; e.textContent=text;
+  if(x!==undefined){ e.style.left=x+'px'; e.style.top=y+'px'; }
+  e.onanimationend=()=>e.remove(); $('fx').append(e);
+}
+function damageFoe(dmg,head,point,name){
+  const before=foe.hp; foe.hp-=soak(foe,dmg); grunt(foe.hp<=0);
+  const done=before-Math.max(0,foe.hp); stats.dealt+=done; if(head) stats.hs++;
+  const v=point.clone().project(camera);
+  if(v.z<1) popup(head?'dn head':'dn',Math.round(done),(v.x+1)/2*innerWidth+rand(-15,15),(1-v.y)/2*innerHeight);
+  for(let n=0;n<(head?8:4);n++) spark(point.clone().add(V3(rand(-.15,.15),rand(-.15,.15),rand(-.15,.15))),head?0xffd040:0xc01818);
+  foe.flinch=head?.22:.1; hitT=.15; $('hit').style.color=head?'#ffd040':'#fff';
+  if(head){ popup('hs',''); sfx.head(); tip('KAFA VURUŞU'); } else sfx.hit();
+  foe.seen=Math.max(foe.seen,.15); alertHit();
+  if(foe.hp<=0){ lastKill={name,head}; endRound(true); }
+}
+function killFeed(killer,name,victim,head){
+  const e=document.createElement('div'); e.textContent=`${killer}  [${name}]${head?' ◎ KAFA':''}  ☠ ${victim}`;
+  e.onanimationend=()=>e.remove(); $('feed').append(e);
+}
+function shoot(heavy){
+  const w=weapons[cur];
+  if(cooldown>0||reloadT>0||switchT>.12) return false;
+  if(w.melee) return stab(heavy===true);
+  if(w.mag<=0){
+    cooldown=.3;
+    if(w.res>0) startReload(); else { sfx.dry(); switchWeapon(KNIFE); tip('MERMİ YOK — bıçağa geçildi'); }
+    return;
+  }
+  if(!cheats.mermi) w.mag--; cooldown=w.rate; if(phase==='fight') stats.shots++; sfx[w.sound](); hear('shot');
+  // isabet: dururken keskin; yürürken, koşarken ve havadayken dağılır
+  if(spray.n<.5) spray.yon=Math.random()<.5?-1:1;
+  const hiz=Math.max(0,Math.hypot(player.vel.x,player.vel.z)-1), shotgun=w.pellets>1;
+  const spread=(w.spread*(shotgun?1:.2+.8*Math.min(1,spray.n/7))*(1-player.crouch*.25)
+    +hiz*(shotgun?.003:.011)*(1-player.crouch*.5)+(player.onGround?0:.09))*(1-ads*(1-w.aimSpread));
+  const [px,py]=pattern(w,spray.n); spray.n++; spray.age=0;
+  const q=camera.quaternion, right=V3(1,0,0).applyQuaternion(q), up=V3(0,1,0).applyQuaternion(q), fwd=V3(0,0,-1).applyQuaternion(q);
+  const origin=camera.position.clone();
+  const muzzle=origin.clone().addScaledVector(fwd,.9).addScaledVector(right,.2*(1-ads)).addScaledVector(up,-.15+.05*ads);
+  const p=foe.g.position;
+  let total=0, headshot=false, point=null;
+  for(let n=0;n<w.pellets;n++){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*spread;
+    const d=fwd.clone().addScaledVector(right,px-spray.x*.5+Math.cos(a)*r).addScaledVector(up,py-spray.y*.5+Math.sin(a)*r).normalize();
+    const wall=rayWorld(origin,d,80);
+    const tb=rayBox(origin,d,V3(p.x-.42,p.y,p.z-.42),V3(p.x+.42,p.y+1.52,p.z+.42));
+    const th=rayBox(origin,d,V3(p.x-.23,p.y+1.52,p.z-.23),V3(p.x+.23,p.y+1.92,p.z+.23));
+    const t=Math.min(tb,th), hit=t<wall;
+    const end=origin.clone().addScaledVector(d,Math.min(t,wall));
+    if(n<3) tracer(muzzle,end,0xffd58a);
+    if(hit){
+      const head=th<tb; headshot=headshot||head;
+      total+=w.dmg*(head?2:1)*dmgAt(w,t);
+      if(!point||head) point=end;
+    } else if(wall<80) spark(end,0xffc060);
+  }
+  if(total>0 && phase==='fight'){ stats.hits++; damageFoe(total,headshot,point,w.name); }
+  // geri tepme: kamera yukarı sıçrar, ateş kesilince updateWeapon bir kısmını geri alır
+  const up0=Math.min(w.kick*.12,.1-recoil); if(up0>0){ player.pitch=Math.min(1.5,player.pitch+up0); recoil+=up0; }
+  kick=Math.min(.22,kick+w.kick); bloom=Math.min(1,bloom+(w.pellets>1?.8:.14));
+  flashT=.04;
+  const e=shells[shellI++%shells.length], m=w.model.position;
+  e.t=.5; e.m.visible=settings.shells; e.m.position.set(m.x+.045,m.y+.02,m.z); e.v.set(rand(.7,1.1),rand(.5,.9),rand(-.1,.3));
+  if(phase==='fight') foe.mat.emissive.setHex(total>0?0x883322:0);
+}
+function startReload(){
+  const w=weapons[cur];
+  if(reloadT>0||w.mag>=w.size||w.res<=0) return;
+  reloadT=w.reload; sfx.reload(w.reload); hear('reload');
+}
+let prev=2;
+function switchWeapon(i){
+  if(i!==cur){ prev=cur; weapons[cur].cd=cooldown; } if(weapons[i].melee) aiming=false; swing=0; cur=i; weapons.forEach((w,n)=>w.model.visible=n===i);
+  reloadT=0; switchT=.3; cooldown=weapons[i].cd||0; queued=0; kick=0; recoil=0; spray.n=spray.x=spray.y=0;
+}
+function hurtPlayer(dmg,head,src,from=foe.g.position,self=false){
+  if(phase!=='fight'||cheats.god||cheats.ghost) return;
+  dmg=soak(player,dmg);
+  const done=Math.min(player.hp,dmg); stats.taken+=done; shakeT=.25;
+  popup('dn me','-'+Math.round(done),innerWidth/2+rand(-60,60),innerHeight*.62);
+  player.hp=Math.max(0,player.hp-dmg); dmgFlash=1; sfx.hurt(); if(head) sfx.head();
+  const p=from;
+  dirAngle=Math.atan2(p.x-player.pos.x,p.z-player.pos.z); dirT=1;
+  if(player.hp<=0){ lastKill={name:src||foeGun().name,head,self}; endRound(false); }
+}
+
+/* ===================== GÜNCELLEME ===================== */
+function updatePlayer(dt){
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const low=keys.KeyC?1:0;
+  // kayma: koşarken C'ye basınca başlar
+  if(low&&!player.cHeld&&player.onGround&&f>0&&(keys.ShiftLeft||keys.ShiftRight)&&Math.hypot(player.vel.x,player.vel.z)>4.5&&player.slideCd<=0&&!cheats.ghost){
+    const h=Math.hypot(player.vel.x,player.vel.z); player.slide=.8; player.sx=player.vel.x/h; player.sz=player.vel.z/h; sfx.step(true); hear('slide');
+  }
+  player.cHeld=!!low; player.slideCd-=dt;
+  if(player.slide>0){ player.slide-=dt; if(player.slide<=0||!low||!player.onGround){ player.slide=0; player.slideCd=.6; } }
+  player.sl+=((player.slide>0?1:0)-player.sl)*Math.min(1,dt*(player.slide>0?14:8));
+  player.crouch+=(low-player.crouch)*Math.min(1,dt*14);
+  const running=(keys.ShiftLeft||keys.ShiftRight)&&f>0&&!low&&!aiming&&!firing;
+  sprinting=running&&player.onGround;
+  const speed=(cheats.hiz?1.8:1)*(weapons[cur].move||1)*(low?2.8:running?7.8:aiming?3.4:5.2), len=Math.hypot(f,s)||1, sin=Math.sin(player.yaw), cos=Math.cos(player.yaw);
+  const a=Math.min(1,dt*(player.onGround?12:3));
+  player.vel.x+=((-sin*f+cos*s)/len*speed-player.vel.x)*a;
+  player.vel.z+=((-cos*f-sin*s)/len*speed-player.vel.z)*a;
+  if(player.slide>0){ // yön kilitli, hız giderek düşer
+    const v=(cheats.hiz?1.8:1)*(3.2+8.3*player.slide/.8); player.vel.x=player.sx*v; player.vel.z=player.sz*v; }
+  if(cheats.ghost){
+    const q=player.pos; q.x=clamp(q.x+player.vel.x*dt,-HALF+1,HALF-1); q.z=clamp(q.z+player.vel.z*dt,-HALF+1,HALF-1);
+    q.y=clamp(q.y+((keys.Space?1:0)-low)*6*dt,0,12); player.vel.y=0; return;
+  }
+  if(keys.Space&&player.onGround&&(!low||player.slide>0)){ if(player.slide>0){ player.slide=0; player.slideCd=.6; } player.vel.y=7.2; player.onGround=false; }
+  player.vel.y-=20*dt;
+  const p=player.pos, r=.38, step=player.onGround?.45:.2;
+  const nx=p.x+player.vel.x*dt; if(!blocked(nx,p.z,p.y,r,step)) p.x=nx; else player.vel.x=0;
+  const nz=p.z+player.vel.z*dt; if(!blocked(p.x,nz,p.y,r,step)) p.z=nz; else player.vel.z=0;
+  const floor=floorAt(p.x,p.z,p.y,r,step), ny=p.y+player.vel.y*dt;
+  if(ny<=floor||(player.onGround&&player.vel.y<=0&&p.y-floor<=.25)){ if(!player.onGround&&player.vel.y<-5) hear('land'); p.y=floor; player.vel.y=0; player.onGround=true; }
+  else { p.y=ny; player.onGround=false; }
+  const hs=Math.hypot(player.vel.x,player.vel.z);
+  if(player.onGround&&hs>1&&player.slide<=0){
+    bobT+=dt*(running?13:9); stepAcc+=hs*dt;
+    if(stepAcc>(running?2.5:1.9)){ stepAcc=0; sfx.step(running); if(!low) hear(running?'run':'walk'); }
+  }
+}
+function updateCamera(){
+  camera.position.set(player.pos.x, player.pos.y+1.65-.55*player.crouch-.25*player.sl+Math.sin(bobT*2)*.025*(1-ads*.8), player.pos.z);
+  camera.rotation.set(player.pitch+spray.y*.5,player.yaw-spray.x*.5,player.sl*.07); // ekran desenin yarısını takip eder
+  if(shakeT>0) camera.rotation.z+=Math.sin(shakeT*70)*shakeT*.08*settings.flash;
+  if(deathT>0&&player.hp<=0){ const k=Math.min(1,deathT/.7); camera.position.y-=1.25*k*k; camera.rotation.z+=.6*k; }
+  camera.updateMatrixWorld();
+}
+function updateWeapon(dt){
+  const w=weapons[cur];
+  updateSpray(w,dt);
+  kick-=kick*Math.min(1,dt*11);
+  switchT=Math.max(0,switchT-dt);
+  let dip=switchT*1.1, tilt=0;
+  if(reloadT>0){
+    reloadT-=dt;
+    tilt=Math.sin(Math.PI*clamp(1-reloadT/w.reload,0,1)); dip+=tilt*.17;
+    if(reloadT<=0){ const n=Math.min(w.size-w.mag,w.res); w.mag+=n; w.res-=n; }
+  }
+  if(w.mag<=0&&w.res>0&&reloadT<=0&&cooldown<=0&&phase==='fight') startReload();
+  ads+=((aiming&&reloadT<=0&&switchT<=0?1:0)-ads)*Math.min(1,dt*16);
+  const fov=+settings.fov*(1-w.zoom*ads)+9*player.sl*(1-ads);
+  if(Math.abs(camera.fov-fov)>.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
+  if(cooldown<=0&&recoil>0){ const d=recoil*Math.min(1,dt*8); player.pitch-=d*.6; recoil-=d; }
+  swayX-=swayX*Math.min(1,dt*9); swayY-=swayY*Math.min(1,dt*9);
+  run+=((sprinting&&reloadT<=0?1:0)-run)*Math.min(1,dt*10);
+  const moving=player.onGround&&player.slide<=0?Math.min(1,Math.hypot(player.vel.x,player.vel.z)/5):0;
+  const amp=moving*(1-ads*.9)*(1+run), bx=Math.cos(bobT)*.012*amp*settings.bob, by=Math.abs(Math.sin(bobT))*.012*amp*settings.bob;
+  const hipX=.21*Math.min(1,camera.aspect/1.6), k=1-ads, m=w.model;
+  m.position.set(hipX*k+bx+swayX*k-.05*run, -.22*k-w.sightY*.8*ads-dip-by+swayY*k-.04*run, -.66+.16*ads+kick*(.7-.3*ads));
+  m.rotation.set(kick*(1.1-.9*ads)+tilt*.5-.25*run, .035*k+swayX*k+.6*run, tilt*.7);
+  const scoped=w.scope&&ads>.85; $('scope').hidden=!scoped; m.visible=!scoped&&player.hp>0;
+  if(w.melee&&swing>0){ swing-=dt; const t=clamp(1-swing/swingDur,0,1), a=Math.sin(Math.PI*t);
+    if(swingDur>.4){ // sağ tık: sağ alttan saplama (geri çek → yukarı-ileri sapla → kısa tut → topla)
+      const ara=(x,y,u)=>{ const q=clamp((t-x)/(y-x),0,1); return u(q); }, yumusak=q=>q*q*(3-2*q), sert=q=>1-Math.pow(1-q,3);
+      const cek=ara(0,.24,yumusak), sapla=ara(.24,.46,sert), don=ara(.62,1,yumusak);
+      const key=(hazir,uc)=>(hazir*cek+(uc-hazir)*sapla)*(1-don);
+      m.position.x+=key(.11,-.17); m.position.y+=key(-.13,.08); m.position.z+=key(.13,-.36);
+      m.rotation.x+=key(.22,.3); m.rotation.y+=key(-.2,.28); m.rotation.z+=key(-.35,.15); }
+    else { // sol tık: sağ üstten sol alta çapraz savurma
+      const e=clamp(Math.min(t/.2,(1-t)/.3),0,1), q=clamp((t-.15)/.55,0,1), v=q*q*(3-2*q);
+      m.position.x+=e*(.08-.42*v); m.position.y+=e*(.09-.18*v); m.position.z-=a*.14;
+      m.rotation.y+=e*(-.6+1.6*v); m.rotation.z+=e*(-.3+1.1*v); } }
+  if(w.melee){ // hızlıca saldırı pozuna gel, kısa süre tut, sonra dik duruşa dön
+    const t=swing>0?clamp(1-swing/swingDur,0,1):1, b=clamp(Math.min(t/.2,(1-t)/.35),0,1); w.pose(b*b*(3-2*b)); }
+  { // tüm silahlar: nefesle iner kalkar, ağırlık hafifçe yer değiştirir (nişan alırken durulur)
+    const t=performance.now()/1000, c=(w.melee&&swing>0?0:1-ads)*settings.breath;
+    m.position.x+=c*Math.sin(t*1.3)*.006; m.position.y+=c*(Math.sin(t*2.1)*.009+Math.sin(t*4.2)*.002); m.position.z+=c*Math.sin(t*1.7)*.005;
+    if(!w.melee){ m.rotation.x+=c*(Math.sin(t*2.1-.6)*.014+Math.sin(t*3.7)*.004); m.rotation.y+=c*Math.sin(t*1.1)*.01; m.rotation.z+=c*Math.sin(t*1.3)*.022;
+      // şarjör değiştirme: destek eli aşağı inip yeni şarjörü getirir ve yerine vurur
+      const sol=m.getObjectByName('sol'), q=reloadT>0?clamp(1-reloadT/w.reload,0,1):0, p=clamp(Math.min((q-.08)/.22,(.82-q)/.2),0,1), vur=q>.82?Math.sin(Math.PI*clamp((q-.82)/.14,0,1)):0;
+      sol.position.set(-p*.04,-p*.17+vur*.03,p*(w.side?.03:.2)); } }
+  if(w.melee){ m.rotation.x+=.18; m.rotation.y+=.22; }
+  { const kn=weapons[KNIFE], h=kn.guard, t=performance.now()/1000; h.visible=cur===KNIFE;
+    const a=swing>0?Math.sin(Math.PI*clamp(1-swing/swingDur,0,1)):0; // savururken boş el geri çekilir
+    h.position.set(-hipX*.95+bx-a*.05+Math.sin(t*1.3+2)*.005, -.19-dip-by-a*.06+Math.sin(t*2.1+1)*.008, -.6+a*.08);
+    h.rotation.set(-.25+Math.sin(t*2.1)*.03, -.35, -.25); }
+  { const sl=player.sl, t=performance.now()/1000; // kayarken silah yana yatar, bacaklar öne uzanır
+    m.position.x-=sl*.05*(1-ads); m.position.y-=sl*.05*(1-ads); m.rotation.z+=sl*.38*(1-ads*.8); m.rotation.x+=sl*.06*(1-ads);
+    legs.visible=sl>.03&&!scoped; legs.position.set(.04+Math.sin(t*38)*.004*sl,-.5-(1-sl)*.35+Math.sin(t*47)*.004*sl,-.55); }
+  flashT-=dt; flash.visible=settings.muzzle&&flashT>0&&!scoped;
+  flash.position.set(m.position.x,m.position.y+.012,m.position.z+w.muzzleZ*.8); flash.rotation.z=rand(0,6); flash.scale.setScalar(1-.5*ads);
+  for(const e of shells) if(e.m.visible){ e.t-=dt; e.v.y-=4*dt; e.m.position.addScaledVector(e.v,dt); e.m.rotation.x+=dt*14; e.m.rotation.y+=dt*9; if(e.t<=0) e.m.visible=false; }
+  if(hitT<=0) foe.mat.emissive.setHex(0);
+}
+let run=0;
+const cache={};
+$('cross').appendChild(document.createElement('b'));
+function drawCross(root,extra){
+  const g=+settings.xGap+extra, L=+settings.xLen, T=+settings.xThick, st=settings.xStyle;
+  const sh=settings.xOutline?'0 0 0 1px #000':'none';
+  const put=(el,w,h,x,y,on)=>Object.assign(el.style,{display:on?'block':'none',width:w+'px',height:h+'px',left:x+'px',top:y+'px',background:settings.xColor,boxShadow:sh});
+  const [l,r,u,d]=root.querySelectorAll('i'), dot=root.querySelector('b'), lines=st!=='dot';
+  put(l,L,T,-g-L,-T/2,lines); put(r,L,T,g,-T/2,lines); put(u,T,L,-T/2,-g-L,st==='cross'); put(d,T,L,-T/2,g,lines);
+  const D=st==='dot'?T+2:T; put(dot,D,D,-D/2,-D/2,st==='dot'||settings.xDot); dot.style.borderRadius='50%';
+}
+const previewCross=()=>{ const el=document.querySelector('#xPrev .xh'); drawCross(el,0); el.style.opacity=settings.xAlpha; };
+function set(id,v){ if(cache[id]!==v){ cache[id]=v; $(id).textContent=v; } }
+function updateHUD(dt){
+  const w=weapons[cur];
+  set('myScore',myScore); set('foeScore',foeScore); set('round','TUR '+round); set('limitLbl','HEDEF '+settings.limit);
+  set('hpTxt',Math.ceil(player.hp)+(player.armor>0?' · ZIRH '+Math.ceil(player.armor):''));
+  set('wname',(w.melee?3:w.side?2:1)+' · '+w.name+(reloadT>0?' — DOLDURULUYOR':''));
+  set('mag',w.melee?'∞':w.mag); set('res',w.melee?'—':w.res);
+  $('hpBar').style.width=Math.min(100,player.hp/+settings.myHp*100)+'%';
+  $('cross').style.opacity=ads>.5?0:settings.xAlpha;
+  drawCross($('cross'), settings.xDyn?w.spread*260+Math.hypot(player.vel.x,player.vel.z)+bloom*16:0);
+  dmgFlash=Math.max(0,dmgFlash-dt*2.2); $('dmg').style.opacity=dmgFlash*settings.flash;
+  hitT-=dt; $('hit').style.opacity=settings.hitmark&&hitT>0?1:0;
+  dirT=Math.max(0,dirT-dt*1.2); $('dir').style.opacity=dirT;
+  $('dir').style.transform=`rotate(${player.yaw+Math.PI-dirAngle}rad)`;
+  msgT-=dt; $('msg').style.opacity=msgT>0?1:0;
+  tipT-=dt;
+  if(tipT<=0) $('tip').textContent=(w.mag<=w.size*.2&&reloadT<=0&&w.res>0)?'R — ŞARJÖR DOLDUR':'';
+}
+function tick(dt){
+  phaseT-=dt; shakeT=Math.max(0,shakeT-dt); if(deathT>0) deathT+=dt;
+  foe.flinch=Math.max(0,(foe.flinch||0)-dt);
+  foe.g.rotation.x=foe.hp<=0?-Math.PI/2*Math.min(1,(deathT/.6)**2):-foe.flinch;
+  if(phase==='buy'){
+    barrierTime.value+=dt; updatePlayer(dt);
+    const n=Math.ceil(phaseT);
+    $('timer').textContent='SATIN ALMA '+Math.max(0,n)+' sn · '+(cheats.para?'∞':credits)+' kredi';
+    if(buyOpen) $('bTime').textContent='0:'+String(Math.max(0,n)).padStart(2,'0');
+    if(n>0&&n<=3&&n!==lastCount){ lastCount=n; sfx.beep(520); }
+    if(phaseT<=0){ for(const w of weapons){ w.mag=w.size; w.res=w.maxRes; w.cd=0; } reloadT=0; phase='fight'; setBarriers(false); setBuy(false); $('timer').textContent=''; banner('SAVAŞ!',.8); sfx.beep(1040); }
+  } else if(phase==='fight'){
+    updatePlayer(dt); updateCamera(); if(!cheats.ghost) updateFoe(dt);
+  } else if(phaseT<=0){
+    if(Math.max(myScore,foeScore)>=+settings.limit){ endMatch(); return; }
+    newRound();
+  }
+  updateCamera();
+  cooldown-=dt; for(const w of weapons) if(w.cd>0) w.cd-=dt;
+  bloom=Math.max(0,bloom-dt*3);
+  if(phase==='fight' && (queued>0 || (firing&&weapons[cur].auto)) && shoot()!==false) queued=0;
+  queued=Math.max(0,queued-dt);
+  updateWeapon(dt);
+  updateEffects(dt); updateSmoke(dt); updateNades(dt);
+  updateHUD(dt);
+}
+
+/* ===================== MENÜ ===================== */
+const screens=['mMain','mBot','mSet','mKeys','mPause','mEnd'];
+let setReturn='mMain', keysReturn='mMain';
+function show(id){ screens.forEach(s=>$(s).classList.toggle('hidden',s!==id)); dirty=true; }
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.go==='mSet') setReturn=b.closest('.screen').id;
+  if(b.dataset.go==='mKeys') keysReturn=b.closest('.screen').id;
+  show(b.dataset.go);
+});
+$('setBack').onclick=()=>show(setReturn);
+$('keysBack').onclick=()=>show(keysReturn);
+
+function applySettings(){
+  renderer.setPixelRatio(Math.min(+settings.res, devicePixelRatio||1));
+  if(sun.castShadow!==settings.shadow){ sun.castShadow=settings.shadow; renderer.shadowMap.needsUpdate=true; }
+  camera.fov=+settings.fov;
+  if(master) master.gain.value=+settings.vol;
+  const fil=[['brightness',settings.bright],['contrast',settings.contrast],['saturate',settings.sat]].filter(x=>+x[1]!==1).map(([n,v])=>n+'('+v+')').join(' ');
+  renderer.domElement.style.filter=fil;
+  if(sun.shadow.mapSize.x!==+settings.shadowQ){ sun.shadow.mapSize.set(+settings.shadowQ,+settings.shadowQ); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } renderer.shadowMap.needsUpdate=true; }
+  [scene.fog.near,scene.fog.far]={near:[20,70],normal:[45,120],far:[80,220]}[settings.fog];
+  previewCross();
+  resize();
+}
+for(const [id,key] of [['sDiff','diff'],['sPers','pers'],['sLimit','limit'],['sSens','sens'],['sVol','vol'],['sMus','music'],['sAmb','amb'],['sFov','fov'],['sRes','res'],['sCap','cap'],['sShadow','shadow'],['sFps','fps'],['sAds','adsSens'],['sBright','bright'],['sFlash','flash'],['sBob','bob'],['sBreath','breath'],['sHit','hitmark'],['sMoney','money'],['sBuyT','buyTime'],['sMyHp','myHp'],['sFoeHp','foeHp'],
+  ['sShadowQ','shadowQ'],['sFog','fog'],['sContrast','contrast'],['sSat','sat'],['sMuzzle','muzzle'],['sTracer','tracer'],['sSpark','sparks'],['sShell','shells'],
+  ['sXStyle','xStyle'],['sXColor','xColor'],['sXLen','xLen'],['sXThick','xThick'],['sXGap','xGap'],['sXAlpha','xAlpha'],['sXOut','xOutline'],['sXDot','xDot'],['sXDyn','xDyn']]){
+  const el=$(id), check=el.type==='checkbox';
+  if(check) el.checked=settings[key]; else el.value=settings[key];
+  el.oninput=()=>{ settings[key]=check?el.checked:el.value;
+    saveSettings(); applySettings(); };
+}
+previewCross();
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-tab]').forEach(o=>{ o.classList.toggle('on',o===b); $(o.dataset.tab).classList.toggle('hidden',o!==b); }));
+$('xReset').onclick=()=>{ for(const [id,v] of [['sXStyle','cross'],['sXColor','#eafcff'],['sXLen',8],['sXThick',2],['sXGap',4],['sXAlpha',1],['sXOut',true],['sXDot',false],['sXDyn',true]]){ const el=$(id); if(el.type==='checkbox') el.checked=v; else el.value=v; el.oninput(); } };
+
+/* ===================== GİRDİ / AKIŞ ===================== */
+const canvas=renderer.domElement;
+let unlocked=false, everLocked=false, freeLook=false, lastX=null, lastY=null, dirty=true;
+function lock(resume){
+  unlocked=false;
+  if(freeLook) return;
+  const fail=()=>{
+    // Bazı önizleme pencereleri fare kilidine izin vermez: serbest bakış moduna geç
+    if(!everLocked){ freeLook=true; tip('Fare kilidi yok: serbest bakış modu (P: duraklat)'); tipT=5; }
+    else if(resume){ pauseGame(); $('lockMsg').textContent='Fare kilitlenemedi. Bir saniye sonra DEVAM ET düğmesine tekrar bas.'; }
+    else { tip('Fareyi kilitlemek için oyuna tıkla'); tipT=3; }
+  };
+  try{
+    if(!canvas.requestPointerLock) return fail();
+    // ham fare girdisi: ivmesiz, daha tutarlı nişan
+    const r=canvas.requestPointerLock({unadjustedMovement:true});
+    if(!r) document.addEventListener('pointerlockerror',fail,{once:true});
+    else r.catch(err=>{
+      if(err.name!=='NotSupportedError') return fail();
+      const r2=canvas.requestPointerLock(); if(r2&&r2.catch) r2.catch(fail);
+    });
+  }catch(e){ fail(); }
+}
+function play(){
+  initAudio(); show(null);
+  if(document.activeElement) document.activeElement.blur();
+  $('hud').classList.remove('hidden'); state='play'; lastX=lastY=null; lock(true);
+}
+function pauseGame(){
+  if(state!=='play') return;
+  state='pause'; holding=false; queued=0; $('lockMsg').textContent=''; closeChat(); setBuy(false,false); $('scope').hidden=true; firing=false; aiming=false; for(const k in keys) keys[k]=false;
+  show('mPause');
+}
+function toMenu(){
+  state='menu'; $('hud').classList.add('hidden'); clearNades(); closeChat(); setBuy(false,false); deathT=shakeT=0;
+  for(const id of ['timer','log','feed','fx']) $(id).textContent='';
+  $('scope').hidden=true; for(const q of [tracers,sparks]) q.list.forEach(e=>e.m.visible=false);
+  for(const k in cheats) if(cheats[k]) toggle(k);
+  camera.fov=+settings.fov; camera.updateProjectionMatrix(); resetFoe(); setBarriers(false); show('mMain');
+}
+$('startBtn').onclick=()=>{ newMatch(); play(); };
+$('againBtn').onclick=()=>{ newMatch(); play(); };
+$('resumeBtn').onclick=play;
+document.querySelectorAll('.toMenu').forEach(b=>b.onclick=toMenu);
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===canvas){ everLocked=true; freeLook=false; }
+  else { firing=aiming=false; queued=0; if(!buyOpen&&!unlocked) pauseGame(); }
+});
+document.addEventListener('mousemove',e=>{
+  let dx=e.movementX||0, dy=e.movementY||0;
+  if(freeLook){ dx=lastX===null?0:e.clientX-lastX; dy=lastY===null?0:e.clientY-lastY; lastX=e.clientX; lastY=e.clientY; dx*=1.8; dy*=1.8; }
+  if(state!=='play'||(!freeLook&&document.pointerLockElement!==canvas)) return;
+  if(Math.abs(dx)>400||Math.abs(dy)>400) return;
+  const k=.0022*settings.sens*(camera.fov/+settings.fov)*(aiming?+settings.adsSens:1);
+  swayX=clamp(swayX-dx*.00012,-.03,.03); swayY=clamp(swayY+dy*.00012,-.03,.03);
+  player.yaw-=dx*k; player.pitch=clamp(player.pitch-dy*k,-1.5,1.5);
+});
+document.addEventListener('mousedown',e=>{
+  if(buyOpen||!$('cin').hidden) return;
+  if(state!=='play'||(e.button!==0&&e.button!==2)) return;
+  if(!freeLook&&document.pointerLockElement!==canvas){ lock(); return; }
+  if(e.button===2){ if(weapons[cur].melee){ if(phase==='fight') shoot(true); return; } aiming=true; return; }
+  firing=true; queued=.2;
+});
+document.addEventListener('mouseup',e=>{ if(e.button===0) firing=false; if(e.button===2) aiming=false; });
+document.addEventListener('wheel',e=>{ if(state!=='play'||!e.deltaY||buyOpen||switchT>.1) return; const l=[primary,sidearm,KNIFE].filter(i=>i!==null); switchWeapon(l[(l.indexOf(cur)+(e.deltaY>0?1:l.length-1))%l.length]); },{passive:true});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{
+  if(state!=='play'){
+    if(e.repeat) return;
+    const open=screens.find(id=>!$(id).classList.contains('hidden'));
+    if(e.code==='Escape'){ if(open==='mSet') $('setBack').click(); else if(open==='mKeys') $('keysBack').click(); else if(open==='mBot') show('mMain'); }
+    else if(e.code==='KeyP'&&open==='mPause') play();
+    return;
+  }
+  if(e.code==='Space'||e.ctrlKey) e.preventDefault();
+  if(e.key==='Enter'||e.key==='/'){ e.preventDefault(); setBuy(false); openChat(e.key==='/'?'/':''); return; }
+  if(e.code==='KeyB'&&!e.repeat){ if(phase==='buy') setBuy(!buyOpen); else tip('Sadece satın alma aşamasında'); return; }
+  if(buyOpen) return buyKey(e);
+  if(e.code==='KeyL'){
+    if(e.repeat||freeLook) return;
+    if(document.pointerLockElement===canvas){ unlocked=true; firing=aiming=false; document.exitPointerLock(); tip('Fare serbest — L veya tık: kilitle'); tipT=3; }
+    else lock();
+    return;
+  }
+  keys[e.code]=true;
+  if(e.repeat) return;
+  if(e.code==='KeyR') startReload();
+  if(e.code==='KeyG'){ if(inv.he+inv.smoke+inv.flash) holding=true; else tip('Bomban yok'); }
+  if(e.code==='Digit4') nextNade();
+  if(e.code==='KeyQ') switchWeapon([primary,sidearm,KNIFE].includes(prev)?prev:sidearm);
+  if(e.code==='Digit3'&&cur!==KNIFE) switchWeapon(KNIFE);
+  if(e.code==='Digit1'&&primary!==null&&cur!==primary) switchWeapon(primary);
+  if(e.code==='Digit2'&&cur!==sidearm) switchWeapon(sidearm);
+  if(e.code==='KeyP'||e.code==='Escape'){ pauseGame(); if(document.pointerLockElement) document.exitPointerLock(); }
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; firing=false; aiming=false; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame(); });
+
+function resize(){
+  const w=Math.max(innerWidth,1), h=Math.max(innerHeight,1);
+  camera.aspect=wCam.aspect=w/h; camera.updateProjectionMatrix(); wCam.updateProjectionMatrix();
+  renderer.setSize(w,h); dirty=true;
+}
+addEventListener('resize',resize);
+
+/* nişanlı bomba atışı */
+let holding=false;
+const arcGeo=new THREE.BufferGeometry(), arc=new THREE.Points(arcGeo,new THREE.PointsMaterial({color:0x7ff0d0,size:.14})); arc.frustumCulled=false; scene.add(arc);
+function updateArc(){
+  arc.visible=holding&&state==='play'&&phase==='fight'&&inv[nadeSel]>0;
+  if(!arc.visible) return;
+  const p=camera.position.clone(), v=throwVel(), list=[];
+  for(let i=0;i<Math.round(NADES[nadeSel].fuse*30);i++){ stepNade(p,v,1/30); if(i>3&&i%2) list.push(p.clone()); }
+  arcGeo.dispose(); arcGeo.setFromPoints(list);
+}
+addEventListener('keyup',e=>{ if(e.code==='KeyG'&&holding){ holding=false; if(state==='play') throwNade(); } });
+addEventListener('blur',()=>holding=false);
+
+/* ===================== PERFORMANS ===================== */
+// Sabit kutuları malzeme ve harita çeyreğine göre tek ağda birleştir: çok daha az çizim çağrısı
+{ const groups=new Map();
+  for(const m of scene.children) if(m.isMesh&&!m.matrixAutoUpdate){
+    const k=[m.material.uuid,m.position.x>0,m.position.z>0,m.castShadow,m.receiveShadow].join();
+    (groups.get(k)||groups.set(k,[]).get(k)).push(m); }
+  for(const list of groups.values()){
+    if(list.length<2) continue;
+    const parts=list.map(m=>m.geometry.toNonIndexed().applyMatrix4(m.matrix)), geo=new THREE.BufferGeometry();
+    for(const [name,size] of [['position',3],['normal',3],['uv',2]]){
+      const data=new Float32Array(parts.reduce((n,g)=>n+g.attributes[name].array.length,0));
+      let at=0; for(const g of parts){ data.set(g.attributes[name].array,at); at+=g.attributes[name].array.length; }
+      geo.setAttribute(name,new THREE.BufferAttribute(data,size)); }
+    const one=new THREE.Mesh(geo,list[0].material); one.castShadow=list[0].castShadow; one.receiveShadow=list[0].receiveShadow; one.matrixAutoUpdate=false;
+    scene.remove(...list); scene.add(one); parts.forEach(g=>g.dispose());
+  }
+}
+sky.renderOrder=1000; // gökyüzü en son: yalnızca görünen pikseller hesaplanır
+
+/* ===================== ANA DÖNGÜ ===================== */
+let last=performance.now(), next=0, orbit=0, frames=0, fpsT=0;
+renderer.setAnimationLoop(now=>{
+  // Menüde 30 FPS yeter; oyunda seçilen sınır uygulanır
+  const cap=state==='play'?+settings.cap:30;
+  if(cap){
+    if(now<next-1) return;
+    next=Math.max(next+1000/cap, now);
+  }
+  let dt=Math.min((now-last)/1000,.05); last=now;
+  if(deathT>0&&deathT<.5) dt*=.35; // son vuruşta ağır çekim
+  if(state==='play') tick(dt);
+  else if(state==='menu'){
+    orbit+=dt*.08;
+    camera.position.set(Math.sin(orbit)*38,30,Math.cos(orbit)*38); camera.lookAt(0,0,0);
+  } else if(!dirty) return;               // duraklatınca / maç bitince yeniden çizme
+  dirty=false;
+  updateArc();
+  renderer.clear();
+  renderer.render(scene,camera);
+  if(state==='play'||state==='pause'){ renderer.clearDepth(); renderer.render(wScene,wCam); }
+  if(settings.fps){
+    frames++;
+    if(now-fpsT>500){ $('fps').textContent=Math.round(frames*1000/(now-fpsT))+' FPS'; frames=0; fpsT=now; }
+  } else $('fps').textContent='';
+});
+
+resetFoe();
+sun.castShadow=false;
+applySettings();
+window.__ready=true;
+$('botBtn').disabled=false; $('botBtn').textContent='BOTA KARŞI OYNA';
+$('loadErr').textContent='';
+
+/* ===================== ÇEVRİMİÇİ 1v1 ===================== */
+{ // blok kapsamı: buradaki isimler oyunun geri kalanıyla çakışmaz
+let ws=null, online=false, joined=false, peer=false, slot=1, dead=false, respawnAt=0;
+// live: rakipten en az bir konum geldi (maça girdi)
+const remote={x:0,y:0,z:0,yaw:0,pitch:0,hp:100,fresh:true,live:false,walk:0};
+
+/* ---- Arayüz ---- */
+document.body.insertAdjacentHTML('beforeend',`
+<div id="mNet" class="screen hidden"><div class="box">
+  <h2>ÇOK OYUNCULU</h2>
+  <label class="row">Oda Kodu <input id="roomIn" maxlength="6" placeholder="4-6 karakter" autocomplete="off"
+    style="width:170px;padding:8px;text-transform:uppercase;user-select:text"></label>
+  <button class="main" id="joinBtn">ODAYA KATIL</button>
+  <button id="enterBtn" class="hidden">OYUNA GİR</button>
+  <button id="netBack">GERİ</button>
+</div></div>
+<div id="netStat" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:7;color:#ffd27a;font:700 14px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"></div>`);
+screens.push('mNet');
+
+const netStatus=t=>{ $('netStat').textContent=t; };
+const send=o=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); };
+
+const netBtn=$('botBtn').nextElementSibling;
+netBtn.disabled=false; netBtn.textContent='ÇOK OYUNCULU';
+netBtn.onclick=()=>show('mNet');
+$('netBack').onclick=()=>{ leaveRoom(); netStatus(''); show('mMain'); };
+$('joinBtn').onclick=()=>joinRoom($('roomIn').value.trim().toUpperCase());
+$('enterBtn').onclick=()=>{ if(!joined) return; if(!online) startOnline(); play(); };
+document.querySelectorAll('.toMenu').forEach(b=>b.addEventListener('click',()=>{ leaveRoom(); netStatus(''); }));
+
+/* ---- Bağlantı ---- */
+function joinRoom(code){
+  if(!/^[A-Z0-9]{4,6}$/.test(code)) return netStatus('Oda kodu 4-6 harf/rakam olmalı.');
+  leaveRoom(); netStatus('Bağlanılıyor…');
+  let sock;
+  try{ sock=new WebSocket(WSS_URL); }catch(e){ return netStatus('Sunucu adresi geçersiz.'); }
+  ws=sock;
+  sock.onopen=()=>{ if(ws===sock) send({t:'join',room:code}); };
+  sock.onerror=()=>{ if(ws===sock) netStatus('Bağlantı hatası.'); };
+  sock.onclose=()=>{
+    if(ws!==sock) return;
+    ws=null; joined=peer=remote.live=false; $('enterBtn').classList.add('hidden');
+    netStatus('Bağlantı koptu. Menüden odaya yeniden katıl.');
+  };
+  sock.onmessage=e=>{
+    if(ws!==sock) return;
+    try{ onNet(JSON.parse(e.data)); }catch(err){ console.warn('Ağ mesajı işlenemedi',err); }
+  };
+}
+
+function leaveRoom(){
+  const s=ws; ws=null; if(s) s.close();
+  online=joined=peer=dead=remote.live=false;
+  foe.g.visible=true; delete cache.limitLbl;
+  $('enterBtn').classList.add('hidden');
+}
+
+function onNet(m){
+  if(m.t==='full'){ netStatus('Oda dolu! (en fazla 2 oyuncu)'); const s=ws; ws=null; s.close(); }
+  else if(m.t==='joined'){
+    joined=true; slot=m.slot; peer=m.peer; remote.live=false;
+    $('enterBtn').classList.remove('hidden');
+    netStatus(peer?'Rakip odada.':'Odaya katıldın, rakip bekleniyor…');
+  }
+  else if(m.t==='peer_join'){ peer=true; remote.live=false; myScore=foeScore=0; netStatus('Rakip katıldı.'); }
+  else if(m.t==='peer_leave'){ peer=remote.live=false; netStatus('Rakip ayrıldı.'); }
+  else if(m.t==='state'||m.t==='spawn'){
+    if(![m.x,m.y,m.z,m.yaw,m.pitch,m.hp].every(Number.isFinite)) return;
+    if(m.t==='spawn'||!remote.live) remote.fresh=true;
+    Object.assign(remote,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,hp:m.hp,live:true});
+  }
+  else if(!online) return;
+  else if(m.t==='shot'){
+    if(![m.x,m.y,m.z,m.yaw,m.pitch].every(Number.isFinite)) return;
+    const from=V3(m.x,m.y,m.z), c=Math.cos(m.pitch);
+    const d=V3(-Math.sin(m.yaw)*c, Math.sin(m.pitch), -Math.cos(m.yaw)*c);
+    tracer(from.clone().addScaledVector(d,.9), from.clone().addScaledVector(d,Math.min(80,rayWorld(from,d,80))), 0xff7040);
+    const s=spatial(from); muffled(s.cut,()=>sfx.foe(s.v,s.pan));
+  }
+  else if(m.t==='hit'){
+    if(!dead&&Number.isFinite(m.dmg)) hurtPlayer(clamp(m.dmg,0,200),!!m.head,String(m.name).slice(0,30));
+  }
+  else if(m.t==='die'){
+    myScore++; remote.hp=0; stats.k++; banner('RAKİBİ VURDUN',1.5);
+    killFeed('SEN',String(m.name).slice(0,30),'RAKİP',!!m.head);
+  }
+}
+
+const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,hp:player.hp});
+
+/* ---- Doğma / başlatma ---- */
+function spawn(){
+  dead=false; deathT=shakeT=0;
+  player.pos.set(0,0,slot===1?SPAWN:-SPAWN); player.vel.set(0,0,0);
+  player.yaw=slot===1?0:Math.PI; player.pitch=0; player.hp=100; player.armor=0;
+  player.onGround=true; player.crouch=player.slide=player.sl=player.slideCd=0;
+  for(const w of weapons){ w.mag=w.size; w.res=w.maxRes; w.cd=0; }
+  reloadT=0; aiming=firing=false; ads=0; recoil=0; dmgFlash=0;
+  switchWeapon(primary); updateCamera(); send(myState('spawn'));
+}
+
+function startOnline(){
+  for(const k in cheats) if(cheats[k]) toggle(k);
+  online=true; resetStats(); clearNades(); setBuy(false,false); setBarriers(false);
+  $('feed').textContent=$('log').textContent=$('timer').textContent='';
+  myScore=foeScore=0; round=1; phase='fight'; phaseT=0;
+  primary=0; sidearm=2; inv={he:0,smoke:0,flash:0};
+  Object.assign(foe,{primary:0,sidearm:2,armor:0}); resetFoe(); foe.hp=100;
+  spawn();
+}
+
+/* 25 Hz durum gönderimi ve yeniden doğma */
+setInterval(()=>{
+  if(!online) return;
+  if(dead&&performance.now()>=respawnAt) spawn();
+  send(myState('state'));
+},40);
+
+/* ---- Rakip interpolasyonu ---- */
+function updateRemote(dt){
+  foe.g.visible=remote.live;
+  if(!remote.live) return;
+  const p=foe.g.position, ox=p.x, oz=p.z, k=1-Math.exp(-dt*15);
+  const to=V3(remote.x,remote.y,remote.z), face=remote.yaw+Math.PI;
+  if(remote.fresh||p.distanceTo(to)>5){ p.copy(to); foe.g.rotation.y=face; remote.fresh=false; }
+  else {
+    p.lerp(to,k);
+    const d=face-foe.g.rotation.y;
+    foe.g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*k;
+  }
+  const moved=Math.hypot(p.x-ox,p.z-oz);
+  remote.walk+=moved*3.2;
+  const leg=moved>.005?Math.sin(remote.walk)*.6:0;
+  foe.legs[0].rotation.x=leg; foe.legs[1].rotation.x=-leg;
+  foe.flinch=Math.max(0,(foe.flinch||0)-dt);
+  foe.g.rotation.x=remote.hp<=0?-Math.PI/2:-foe.flinch;
+}
+
+/* ---- Oyun fonksiyonlarını çevrimiçi moda bağlama ---- */
+const botTick=tick;
+tick=function(dt){
+  if(!online) return botTick(dt);
+  shakeT=Math.max(0,shakeT-dt); if(deathT>0) deathT+=dt;
+  if(!dead) updatePlayer(dt);            // client-side prediction: hareket anında yerelde
+  updateRemote(dt); updateCamera();
+  cooldown-=dt; for(const w of weapons) if(w.cd>0) w.cd-=dt;
+  bloom=Math.max(0,bloom-dt*3);
+  if(!dead&&(queued>0||(firing&&weapons[cur].auto))&&shoot()!==false) queued=0;
+  queued=Math.max(0,queued-dt);
+  updateWeapon(dt); updateEffects(dt); updateSmoke(dt); updateNades(dt); updateHUD(dt);
+  $('limitLbl').textContent='ONLINE';
+};
+
+const botShoot=shoot;
+shoot=function(heavy){
+  if(!online) return botShoot(heavy);
+  if(dead) return false;
+  const w=weapons[cur], mag=w.mag, result=botShoot(heavy);
+  if(w.mag<mag){
+    const c=camera.position;
+    send({t:'shot',x:c.x,y:c.y,z:c.z,yaw:player.yaw,pitch:player.pitch});
+  }
+  return result;
+};
+
+const botDamage=damageFoe;
+damageFoe=function(dmg,head,point,name){
+  if(!online) return botDamage(dmg,head,point,name);
+  if(!remote.live||remote.hp<=0) return;
+  send({t:'hit',dmg,head,name});
+  stats.hits++; stats.dealt+=dmg; if(head) stats.hs++;
+  const v=point.clone().project(camera);
+  if(v.z<1) popup(head?'dn head':'dn',Math.round(dmg),(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight);
+  foe.flinch=head?.22:.1; hitT=.15; $('hit').style.color=head?'#ffd040':'#fff';
+  head?sfx.head():sfx.hit();
+};
+
+const botEndRound=endRound;
+endRound=function(won){
+  if(!online) return botEndRound(won);
+  if(dead||player.hp>0) return;
+  dead=true; firing=aiming=false; deathT=.001; respawnAt=performance.now()+3000;
+  foeScore++; stats.d++; banner('ÖLDÜN — 3 sn',2.5);
+  killFeed('RAKİP',lastKill?.name??'?','SEN',lastKill?.head);
+  send({t:'die',name:lastKill?.name??'?',head:!!lastKill?.head});
+  send(myState('state')); lastKill=null;
+};
+
+const botCommand=command;
+command=function(t){
+  if(online&&t[0]==='/') return say('Çevrimiçi maçta hileler kapalı.');
+  botCommand(t);
+};
+}
+</script>
+</body>
+</html>
