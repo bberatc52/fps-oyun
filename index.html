@@ -100,6 +100,12 @@
   .hs{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border:3px solid #ffd040;border-radius:50%;animation:ring .4s forwards}
   @keyframes rise{to{opacity:0;margin-top:-50px}} @keyframes ring{from{transform:scale(.3)}to{transform:scale(1.8);opacity:0}} @keyframes fade{80%{opacity:1}to{opacity:0}}
   #stats{display:grid;grid-template-columns:1fr auto;gap:6px 24px;margin:0 0 16px;text-align:left}#stats b{text-align:right}
+  #buy{background:rgba(10,12,13,.72)!important;backdrop-filter:none!important}
+  #buy button.vh:enabled{border-color:#cfd4d6;background:#ffffff30}
+  #vcur{position:fixed;width:14px;height:14px;margin:-7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;z-index:9;pointer-events:none}
+  .txt{width:170px;padding:8px;user-select:text;background:#1c2431;color:#e8eef5;border:1px solid #dfe6ee66}
+  #teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+  #netStat{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:7;color:#ffd27a;font:700 14px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 </head>
 <body>
@@ -132,7 +138,7 @@
 <!-- Ana menü -->
 <div id="mMain" class="screen"><div class="box">
   <h1 style="font-size:clamp(22px,5vw,38px);line-height:1.2">UNTITLED FIRST PERSON SHOOTER GAME</h1>
-  <p class="sub">1 v 1</p>
+  <p class="sub">1v1 – 10v10</p>
   <button class="main" data-go="mBot" id="botBtn" disabled>YÜKLENİYOR…</button>
   <button disabled>ÇOK OYUNCULU · YAKINDA</button>
   <button data-go="mSet">AYARLAR</button>
@@ -244,6 +250,7 @@
     <b>1 / 2 / 3</b><span>Ana silah / Tabanca / Bıçak</span>
     <b>Bıçakla sağ tık</b><span>Ağır saplama</span>
     <b>L</b><span>Fare kilidini aç / kapat</span>
+    <b>Tab</b><span>Çevrimiçi: lobi</span>
     <b>B</b><span>Satın alma menüsü (1–6 ve sıra; Z zırh, X geri al)</span>
     <b>Enter veya /</b><span>Sohbet / komut</span>
     <b>Esc veya P</b><span>Duraklat (P: devam et)</span>
@@ -895,12 +902,17 @@ let swing=0, swingDur=.3;
 function stab(heavy){
   const w=weapons[cur]; cooldown=heavy?1:w.rate; swingDur=swing=heavy?.5:.28; sfx.step(true); hear('knife');
   if(phase!=='fight') return;
-  const o=camera.position, d=V3(0,0,-1).applyQuaternion(camera.quaternion), p=foe.g.position;
-  const tb=rayBox(o,d,V3(p.x-.5,p.y,p.z-.5),V3(p.x+.5,p.y+1.52,p.z+.5)), th=rayBox(o,d,V3(p.x-.3,p.y+1.52,p.z-.3),V3(p.x+.3,p.y+1.95,p.z+.3));
-  const t=Math.min(tb,th); if(t>2.4||t>rayWorld(o,d,3)) return;
-  const back=Math.sin(foe.g.rotation.y)*(player.pos.x-p.x)+Math.cos(foe.g.rotation.y)*(player.pos.z-p.z)<0;
+  const o=camera.position, d=V3(0,0,-1).applyQuaternion(camera.quaternion);
+  let hit=null, t=Math.min(2.4,rayWorld(o,d,3)), head=false;
+  for(const tg of targets()){
+    const p=tg.p;
+    const tb=rayBox(o,d,V3(p.x-.5,p.y,p.z-.5),V3(p.x+.5,p.y+1.52,p.z+.5)), th=rayBox(o,d,V3(p.x-.3,p.y+1.52,p.z-.3),V3(p.x+.3,p.y+1.95,p.z+.3));
+    if(Math.min(tb,th)<=t){ t=Math.min(tb,th); hit=tg; head=th<tb; }
+  }
+  if(!hit) return;
+  const back=Math.sin(hit.yaw)*(player.pos.x-hit.p.x)+Math.cos(hit.yaw)*(player.pos.z-hit.p.z)<0;
   if(back) tip('SIRTTAN BIÇAKLAMA');
-  damageFoe((heavy?75:w.dmg)*(back?2:1)*(th<tb?1.5:1), th<tb, o.clone().addScaledVector(d,t), w.name);
+  damageFoe((heavy?75:w.dmg)*(back?2:1)*(head?1.8:1), head, o.clone().addScaledVector(d,t), w.name, hit.id);
 }
 // boş kovan havuzu
 const shells=Array.from({length:10},()=>{ const m=cyl(wScene,.016,.042,0,0,0,brass); m.visible=false; return {m,v:V3(),t:0}; });
@@ -1045,7 +1057,7 @@ function foeShoot(cfg){
     const wall=rayWorld(from,dir,80), t=Math.min(body,head);
     if(n<3) tracer(muzzle, from.clone().addScaledVector(dir,Math.min(t,wall)), 0xff7040);
     if(t<wall&&head<body) headHit=true;
-    if(t<wall) total+=w.dmg*cfg.dmgK*(head<body?1.5:1)*dmgAt(w,t);
+    if(t<wall) total+=w.dmg*cfg.dmgK*(head<body?1.8:1)*dmgAt(w,t);
     else if(wall<80) spark(from.clone().addScaledVector(dir,wall),0xff8040);
   }
   const s=spatial(from); muffled(s.cut,()=>sfx.foe(s.v,s.pan));
@@ -1213,6 +1225,19 @@ function endMatch(){
 
 /* ===================== EKONOMİ / SATIN ALMA ===================== */
 let credits=800, primary=null, sidearm=2, buyOpen=false;
+// çevrimiçi blok bu kancaları değiştirir
+let netOn=()=>false, netOverlay=()=>false;
+let targets=()=>[{id:null,p:foe.g.position,yaw:foe.g.rotation.y}];
+// fare kilidi açıkken market için sanal imleç
+let vx=0, vy=0, vHover=null;
+const locked=()=>document.pointerLockElement===renderer.domElement;
+const vcur=Object.assign(document.createElement('div'),{id:'vcur',hidden:true}); document.body.append(vcur);
+function moveCursor(dx,dy){
+  vx=clamp(vx+dx,0,innerWidth-1); vy=clamp(vy+dy,0,innerHeight-1);
+  vcur.style.left=vx+'px'; vcur.style.top=vy+'px';
+  const el=document.elementFromPoint(vx,vy)?.closest('#buy button')??null;
+  if(el!==vHover){ vHover?.classList.remove('vh'); vHover=el; el?.classList.add('vh'); el?.onmouseenter?.(); }
+}
 const cheats={};
 const ARMOR=1000;
 // Kategori: [ad, silah indeksleri]
@@ -1295,8 +1320,8 @@ function explode(g){
   if(g.type==='he'){
     noise(.6,.9,300);
     const hurt=at=>{ const d=p.distanceTo(at); return d<8&&canSee(p,at)?Math.min(100,130*(1-d/8)):0; };
-    const f=hurt(foeAt), me=hurt(eye);
-    if(f&&phase==='fight') damageFoe(f,false,foeAt,NADES.he.name);
+    const me=hurt(eye);
+    for(const tg of targets()){ const at=tg.p.clone(); at.y+=1.2; const f=hurt(at); if(f&&phase==='fight') damageFoe(f,false,at,NADES.he.name,tg.id); }
     if(me) hurtPlayer(me*.6,false,NADES.he.name,p,!g.bot);
     return;
   }
@@ -1306,7 +1331,7 @@ function explode(g){
     const facing=camera.getWorldDirection(V3()).dot(p.clone().sub(eye).normalize());
     whiteT=facing>.3?3:1;
   }
-  if(sees(foeAt)){ foe.blind=3; tip('RAKİP KÖR OLDU'); }
+  if(!netOn()&&sees(foeAt)){ foe.blind=3; tip('RAKİP KÖR OLDU'); }
 }
 function stepNade(p,v,h){
   v.y-=18*h;
@@ -1362,7 +1387,7 @@ function showInfo(i){
   a.innerHTML=`<h5>${w.name} | ${type}</h5><div class="muted">${w.auto?'Otomatik':'Tek atış'}</div><div class="stats">`+
     box('KOŞMA HIZI',(7.8*(w.move||1)).toFixed(2)+' m/sn',(w.move||1)/1.2)+box('ATIŞ HIZI',(1/w.rate).toFixed(2)+' /sn',1/w.rate/15)+
     (k?'':box('DOLDURMA',w.reload+' sn',1-w.reload/5)+box('ŞARJÖR',w.size,w.size/100)+box('YEDEK MERMİ',w.maxRes,w.maxRes/120)+box('SAÇILMA',(Math.atan(w.spread)*57.3).toFixed(2)+'°',1-w.spread/.07))+
-    `</div><table><tr><td>HASAR</td><td>${k?'Sol tık':'10 m'}</td><td>${k?'':'25 m'}</td></tr>${row('Kafa',k?1.5:2)}${row('Gövde',1)}</table>${w.fall?`<p class="muted">Hasar ${w.fall[0]} m sonrası düşer; ${w.fall[1]} m ve ötesinde %${Math.round(w.fall[2]*100)}.</p>`:''}<p class="muted">${k?'Sağ tık: ağır saplama (75). Sırttan vuruş 2 kat.':'Sağ tık: '+(w.scope?'dürbün':'nişan')+', '+(1/(1-w.zoom)).toFixed(2)+'x yakınlaştırma'}</p>`;
+    `</div><table><tr><td>HASAR</td><td>${k?'Sol tık':'10 m'}</td><td>${k?'':'25 m'}</td></tr>${row('Kafa',k?1.8:2.4)}${row('Gövde',1)}</table>${w.fall?`<p class="muted">Hasar ${w.fall[0]} m sonrası düşer; ${w.fall[1]} m ve ötesinde %${Math.round(w.fall[2]*100)}.</p>`:''}<p class="muted">${k?'Sağ tık: ağır saplama (75). Sırttan vuruş 2 kat.':'Sağ tık: '+(w.scope?'dürbün':'nişan')+', '+(1/(1-w.zoom)).toFixed(2)+'x yakınlaştırma'}</p>`;
 }
 function renderBuy(){
   const box=$('buy');
@@ -1418,9 +1443,8 @@ function buyKey(e){
 function setBuy(open,relock=true){
   if(open===buyOpen) return;
   buyOpen=open; pickCat=0; $('buy').hidden=!open; firing=aiming=false;
-  for(const k in keys) keys[k]=false;
-  if(open){ renderBuy(); if(document.pointerLockElement) document.exitPointerLock(); }
-  else if(relock) lock();
+  if(open){ renderBuy(); if(locked()){ vcur.hidden=false; vx=innerWidth/2; vy=innerHeight/2; moveCursor(0,0); } }
+  else { vcur.hidden=true; if(relock&&!locked()) lock(); }
 }
 
 /* ===================== SOHBET / HİLELER ===================== */
@@ -1511,31 +1535,35 @@ function shoot(heavy){
   const q=camera.quaternion, right=V3(1,0,0).applyQuaternion(q), up=V3(0,1,0).applyQuaternion(q), fwd=V3(0,0,-1).applyQuaternion(q);
   const origin=camera.position.clone();
   const muzzle=origin.clone().addScaledVector(fwd,.9).addScaledVector(right,.2*(1-ads)).addScaledVector(up,-.15+.05*ads);
-  const p=foe.g.position;
-  let total=0, headshot=false, point=null;
+  const list=targets(), hits=new Map();
   for(let n=0;n<w.pellets;n++){
     const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*spread;
     const d=fwd.clone().addScaledVector(right,px-spray.x*.5+Math.cos(a)*r).addScaledVector(up,py-spray.y*.5+Math.sin(a)*r).normalize();
     const wall=rayWorld(origin,d,80);
-    const tb=rayBox(origin,d,V3(p.x-.42,p.y,p.z-.42),V3(p.x+.42,p.y+1.52,p.z+.42));
-    const th=rayBox(origin,d,V3(p.x-.23,p.y+1.52,p.z-.23),V3(p.x+.23,p.y+1.92,p.z+.23));
-    const t=Math.min(tb,th), hit=t<wall;
-    const end=origin.clone().addScaledVector(d,Math.min(t,wall));
+    let best=null, t=wall, head=false;
+    for(const tg of list){
+      const p=tg.p;
+      const tb=rayBox(origin,d,V3(p.x-.42,p.y,p.z-.42),V3(p.x+.42,p.y+1.52,p.z+.42));
+      const th=rayBox(origin,d,V3(p.x-.23,p.y+1.52,p.z-.23),V3(p.x+.23,p.y+1.92,p.z+.23));
+      if(Math.min(tb,th)<t){ t=Math.min(tb,th); best=tg; head=th<tb; }
+    }
+    const end=origin.clone().addScaledVector(d,t);
     if(n<3) tracer(muzzle,end,0xffd58a);
-    if(hit){
-      const head=th<tb; headshot=headshot||head;
-      total+=w.dmg*(head?2:1)*dmgAt(w,t);
-      if(!point||head) point=end;
+    if(best){
+      const h=hits.get(best)||{total:0,head:false,point:end};
+      h.total+=w.dmg*(head?2.4:1)*dmgAt(w,t);
+      if(head){ h.head=true; h.point=end; }
+      hits.set(best,h);
     } else if(wall<80) spark(end,0xffc060);
   }
-  if(total>0 && phase==='fight'){ stats.hits++; damageFoe(total,headshot,point,w.name); }
+  if(hits.size && phase==='fight'){ stats.hits++; for(const [tg,h] of hits) damageFoe(h.total,h.head,h.point,w.name,tg.id); }
   // geri tepme: kamera yukarı sıçrar, ateş kesilince updateWeapon bir kısmını geri alır
   const up0=Math.min(w.kick*.12,.1-recoil); if(up0>0){ player.pitch=Math.min(1.5,player.pitch+up0); recoil+=up0; }
   kick=Math.min(.22,kick+w.kick); bloom=Math.min(1,bloom+(w.pellets>1?.8:.14));
   flashT=.04;
   const e=shells[shellI++%shells.length], m=w.model.position;
   e.t=.5; e.m.visible=settings.shells; e.m.position.set(m.x+.045,m.y+.02,m.z); e.v.set(rand(.7,1.1),rand(.5,.9),rand(-.1,.3));
-  if(phase==='fight') foe.mat.emissive.setHex(total>0?0x883322:0);
+  if(phase==='fight') foe.mat.emissive.setHex(!netOn()&&hits.size?0x883322:0);
 }
 function startReload(){
   const w=weapons[cur];
@@ -1799,39 +1827,52 @@ $('resumeBtn').onclick=play;
 document.querySelectorAll('.toMenu').forEach(b=>b.onclick=toMenu);
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement===canvas){ everLocked=true; freeLook=false; }
-  else { firing=aiming=false; queued=0; if(!buyOpen&&!unlocked) pauseGame(); }
+  else {
+    firing=aiming=false; queued=0; vcur.hidden=true;
+    if(unlocked) return;
+    if(buyOpen) setBuy(false,false);
+    else if(!netOn()) pauseGame();
+    else if(!netOverlay('unlock')){ if(!$('cin').hidden) closeChat(); else { tip('Fare serbest — devam için tıkla, menü için P'); tipT=3; } }
+  }
 });
 document.addEventListener('mousemove',e=>{
   let dx=e.movementX||0, dy=e.movementY||0;
   if(freeLook){ dx=lastX===null?0:e.clientX-lastX; dy=lastY===null?0:e.clientY-lastY; lastX=e.clientX; lastY=e.clientY; dx*=1.8; dy*=1.8; }
   if(state!=='play'||(!freeLook&&document.pointerLockElement!==canvas)) return;
   if(Math.abs(dx)>400||Math.abs(dy)>400) return;
+  if(buyOpen){ if(locked()) moveCursor(dx,dy); return; }
   const k=.0022*settings.sens*(camera.fov/+settings.fov)*(aiming?+settings.adsSens:1);
   swayX=clamp(swayX-dx*.00012,-.03,.03); swayY=clamp(swayY+dy*.00012,-.03,.03);
   player.yaw-=dx*k; player.pitch=clamp(player.pitch-dy*k,-1.5,1.5);
 });
 document.addEventListener('mousedown',e=>{
-  if(buyOpen||!$('cin').hidden) return;
+  if(buyOpen){
+    if(locked()&&e.button===0){ document.elementFromPoint(vx,vy)?.closest('#buy button')?.click(); vHover=null; if(buyOpen) moveCursor(0,0); }
+    return;
+  }
+  if(!$('cin').hidden||(netOn()&&!$('mLobby').classList.contains('hidden'))) return;
   if(state!=='play'||(e.button!==0&&e.button!==2)) return;
   if(!freeLook&&document.pointerLockElement!==canvas){ lock(); return; }
   if(e.button===2){ if(weapons[cur].melee){ if(phase==='fight') shoot(true); return; } aiming=true; return; }
   firing=true; queued=.2;
 });
 document.addEventListener('mouseup',e=>{ if(e.button===0) firing=false; if(e.button===2) aiming=false; });
-document.addEventListener('wheel',e=>{ if(state!=='play'||!e.deltaY||buyOpen||switchT>.1) return; const l=[primary,sidearm,KNIFE].filter(i=>i!==null); switchWeapon(l[(l.indexOf(cur)+(e.deltaY>0?1:l.length-1))%l.length]); },{passive:true});
+document.addEventListener('wheel',e=>{ if(buyOpen&&locked()){ $('buy').scrollTop+=e.deltaY; return; } if(state!=='play'||!e.deltaY||buyOpen||switchT>.1) return; const l=[primary,sidearm,KNIFE].filter(i=>i!==null); switchWeapon(l[(l.indexOf(cur)+(e.deltaY>0?1:l.length-1))%l.length]); },{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
   if(state!=='play'){
     if(e.repeat) return;
     const open=screens.find(id=>!$(id).classList.contains('hidden'));
-    if(e.code==='Escape'){ if(open==='mSet') $('setBack').click(); else if(open==='mKeys') $('keysBack').click(); else if(open==='mBot') show('mMain'); }
+    if(e.code==='Escape'){ if(open==='mSet') $('setBack').click(); else if(open==='mKeys') $('keysBack').click(); else if(open==='mBot') show('mMain'); else if(open==='mNet') $('netBack').click(); }
     else if(e.code==='KeyP'&&open==='mPause') play();
     return;
   }
   if(e.code==='Space'||e.ctrlKey) e.preventDefault();
+  if(e.code==='Tab'){ e.preventDefault(); if(!e.repeat) netOverlay('toggle'); return; }
+  if(netOn()&&!$('mLobby').classList.contains('hidden')){ if(e.code==='Escape') netOverlay('close'); return; }
   if(e.key==='Enter'||e.key==='/'){ e.preventDefault(); setBuy(false); openChat(e.key==='/'?'/':''); return; }
   if(e.code==='KeyB'&&!e.repeat){ if(phase==='buy') setBuy(!buyOpen); else tip('Sadece satın alma aşamasında'); return; }
-  if(buyOpen) return buyKey(e);
+  if(buyOpen&&/^(Escape|KeyX|KeyZ|Digit\d|Numpad\d)$/.test(e.code)) return buyKey(e);
   if(e.code==='KeyL'){
     if(e.repeat||freeLook) return;
     if(document.pointerLockElement===canvas){ unlocked=true; firing=aiming=false; document.exitPointerLock(); tip('Fare serbest — L veya tık: kilitle'); tipT=3; }
@@ -1847,11 +1888,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit3'&&cur!==KNIFE) switchWeapon(KNIFE);
   if(e.code==='Digit1'&&primary!==null&&cur!==primary) switchWeapon(primary);
   if(e.code==='Digit2'&&cur!==sidearm) switchWeapon(sidearm);
-  if(e.code==='KeyP'||e.code==='Escape'){ pauseGame(); if(document.pointerLockElement) document.exitPointerLock(); }
+  if(e.code==='KeyP'||(e.code==='Escape'&&!netOn())){ pauseGame(); if(document.pointerLockElement) document.exitPointerLock(); }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; firing=false; aiming=false; });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&!netOn()) pauseGame(); });
 
 function resize(){
   const w=Math.max(innerWidth,1), h=Math.max(innerHeight,1);
@@ -1926,198 +1967,424 @@ window.__ready=true;
 $('botBtn').disabled=false; $('botBtn').textContent='BOTA KARŞI OYNA';
 $('loadErr').textContent='';
 
-/* ===================== ÇEVRİMİÇİ 1v1 ===================== */
+/* ===================== ÇEVRİMİÇİ (1v1 – 10v10) ===================== */
 { // blok kapsamı: buradaki isimler oyunun geri kalanıyla çakışmaz
-let ws=null, online=false, joined=false, peer=false, slot=1, dead=false, respawnAt=0;
-// live: rakipten en az bir konum geldi (maça girdi)
-const remote={x:0,y:0,z:0,yaw:0,pitch:0,hp:100,fresh:true,live:false,walk:0};
+let ws=null, online=false, myId=0, hostId=0, code='', playing=false, netPhase='', dead=false, died=false;
+let buyEnds=0, lastBy=0;
+let cfg={mode:1,limit:5,money:800,buyTime:15,hp:100,ff:false,barrier:true,bots:false};
+const ents=new Map(); // id -> oyuncu veya bot (kendimiz dahil)
+const me=()=>ents.get(myId), isHost=()=>myId===hostId;
+netOn=()=>online;
 
 /* ---- Arayüz ---- */
+const OPTS=[['mode','Mod',[1,2,3,5,10],v=>v+'v'+v],['limit','Hedef skor',[1,3,5,10,13,16]],['money','Başlangıç parası',[800,3000,9000]],
+  ['buyTime','Satın alma süresi',[5,10,15,30],v=>v+' sn'],['hp','Can',[50,100,150,200]]];
+const FLAGS=[['ff','Dost ateşi'],['barrier','Tur başı bariyer'],['bots','Boş slotları botla doldur']];
 document.body.insertAdjacentHTML('beforeend',`
 <div id="mNet" class="screen hidden"><div class="box">
   <h2>ÇOK OYUNCULU</h2>
-  <label class="row">Oda Kodu <input id="roomIn" maxlength="6" placeholder="4-6 karakter" autocomplete="off"
-    style="width:170px;padding:8px;text-transform:uppercase;user-select:text"></label>
-  <button class="main" id="joinBtn">ODAYA KATIL</button>
-  <button id="enterBtn" class="hidden">OYUNA GİR</button>
+  <label class="row">İsmin <input id="nameIn" class="txt" maxlength="16" placeholder="zorunlu" autocomplete="off"></label>
+  <button class="main" id="createBtn">ODA KUR</button>
+  <label class="row">Oda kodu <input id="roomIn" class="txt" maxlength="6" placeholder="4-6 karakter" autocomplete="off" style="text-transform:uppercase"></label>
+  <button id="joinBtn">KATIL</button>
   <button id="netBack">GERİ</button>
 </div></div>
-<div id="netStat" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:7;color:#ffd27a;font:700 14px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"></div>`);
-screens.push('mNet');
-
+<div id="mLobby" class="screen hidden"><div class="box" style="width:min(560px,100%)">
+  <h2 id="lobTitle"></h2>
+  <div id="teams"><div></div><div></div></div>
+  <button id="teamBtn">TAKIM DEĞİŞTİR</button>
+  <div id="roomSet">${OPTS.map(([k,n,l,f])=>`<label class="row">${n}<select data-k="${k}">${l.map(v=>`<option value="${v}">${f?f(v):v}</option>`).join('')}</select></label>`).join('')}
+  ${FLAGS.map(([k,n])=>`<label class="row">${n}<input type="checkbox" data-k="${k}"></label>`).join('')}</div>
+  <button class="main" id="goBtn"></button>
+  <button id="leaveBtn">ODADAN AYRIL</button>
+</div></div>
+<div id="netStat"></div>`);
+screens.push('mNet','mLobby');
 const netStatus=t=>{ $('netStat').textContent=t; };
 const send=o=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); };
+const overlayOpen=()=>state==='play'&&!$('mLobby').classList.contains('hidden');
+
+function renderLobby(){
+  $('lobTitle').textContent='ODA '+code;
+  const cols=$('teams').children;
+  [1,2].forEach((team,i)=>{
+    const list=[...ents.values()].filter(e=>e.team===team);
+    cols[i].textContent='';
+    const head=document.createElement('h4'); head.textContent=(team===1?'Mavi takım ':'Kırmızı takım ')+list.length+'/'+cfg.mode;
+    head.style.color=team===1?'#6fd0ff':'#ff7a59'; cols[i].append(head);
+    for(const e of list){
+      const d=document.createElement('div');
+      d.textContent=e.name+(e.id===hostId?' ★':'')+(e.id===myId?' (sen)':'')+(e.bot?' [bot]':'');
+      cols[i].append(d);
+    }
+  });
+  document.querySelectorAll('#roomSet [data-k]').forEach(el=>{
+    if(el.type==='checkbox') el.checked=cfg[el.dataset.k]; else el.value=cfg[el.dataset.k];
+    el.disabled=!isHost()||playing;
+  });
+  $('teamBtn').disabled=playing;
+  const go=$('goBtn');
+  go.disabled=!playing&&!isHost();
+  go.textContent=overlayOpen()?'OYUNA DÖN':playing?'OYUNA GİR':isHost()?'MAÇI BAŞLAT':'KURUCU BEKLENİYOR';
+}
+document.querySelectorAll('#roomSet [data-k]').forEach(el=>el.onchange=()=>{
+  const s={...cfg}; s[el.dataset.k]=el.type==='checkbox'?el.checked:+el.value; send({t:'settings',settings:s});
+});
+function closeOverlay(){ show(null); lock(); }
+netOverlay=action=>{
+  if(!online) return false;
+  if(overlayOpen()){ if(action!=='unlock') closeOverlay(); else show(null); return true; }
+  if(action==='toggle'){ unlocked=true; if(document.pointerLockElement) document.exitPointerLock(); setBuy(false,false); closeChat(); show('mLobby'); renderLobby(); return true; }
+  return false;
+};
 
 const netBtn=$('botBtn').nextElementSibling;
 netBtn.disabled=false; netBtn.textContent='ÇOK OYUNCULU';
+$('nameIn').value=settings.name||'';
 netBtn.onclick=()=>show('mNet');
 $('netBack').onclick=()=>{ leaveRoom(); netStatus(''); show('mMain'); };
-$('joinBtn').onclick=()=>joinRoom($('roomIn').value.trim().toUpperCase());
-$('enterBtn').onclick=()=>{ if(!joined) return; if(!online) startOnline(); play(); };
+$('createBtn').onclick=()=>connect({t:'create'});
+$('joinBtn').onclick=()=>{
+  const room=$('roomIn').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4,6}$/.test(room)) return netStatus('Oda kodu 4-6 harf/rakam olmalı.');
+  connect({t:'join',room});
+};
+$('teamBtn').onclick=()=>send({t:'team',team:3-me().team});
+$('leaveBtn').onclick=()=>{ leaveRoom(); netStatus(''); toMenu(); };
+$('goBtn').onclick=()=>{
+  if(overlayOpen()) return closeOverlay();
+  if(!playing){ if(!isHost()) return; send({t:'start'}); if(![1,2].every(t=>[...ents.values()].some(e=>e.team===t))) return netStatus('İki takımda da en az bir oyuncu veya bot olmalı.'); }
+  startOnline(); play(); send({t:'enter'});
+};
 document.querySelectorAll('.toMenu').forEach(b=>b.addEventListener('click',()=>{ leaveRoom(); netStatus(''); }));
 
 /* ---- Bağlantı ---- */
-function joinRoom(code){
-  if(!/^[A-Z0-9]{4,6}$/.test(code)) return netStatus('Oda kodu 4-6 harf/rakam olmalı.');
+function connect(msg){
+  const name=$('nameIn').value.trim();
+  if(!name){ $('nameIn').focus(); return netStatus('Önce ismini yaz.'); }
+  settings.name=name; saveSettings();
   leaveRoom(); netStatus('Bağlanılıyor…');
   let sock;
   try{ sock=new WebSocket(WSS_URL); }catch(e){ return netStatus('Sunucu adresi geçersiz.'); }
   ws=sock;
-  sock.onopen=()=>{ if(ws===sock) send({t:'join',room:code}); };
+  sock.onopen=()=>{ if(ws===sock) send({...msg,name}); };
   sock.onerror=()=>{ if(ws===sock) netStatus('Bağlantı hatası.'); };
   sock.onclose=()=>{
     if(ws!==sock) return;
-    ws=null; joined=peer=remote.live=false; $('enterBtn').classList.add('hidden');
-    netStatus('Bağlantı koptu. Menüden odaya yeniden katıl.');
+    leaveRoom(); if(state!=='menu') toMenu(); show('mNet');
+    netStatus('Bağlantı koptu. Odaya yeniden katıl.');
   };
   sock.onmessage=e=>{
     if(ws!==sock) return;
     try{ onNet(JSON.parse(e.data)); }catch(err){ console.warn('Ağ mesajı işlenemedi',err); }
   };
 }
-
 function leaveRoom(){
   const s=ws; ws=null; if(s) s.close();
-  online=joined=peer=dead=remote.live=false;
-  foe.g.visible=true; delete cache.limitLbl;
-  $('enterBtn').classList.add('hidden');
+  for(const e of ents.values()) if(e.g) scene.remove(e.g);
+  ents.clear(); myId=hostId=0; online=playing=dead=died=false; netPhase='';
+  setBuy(false,false); setBarriers(false); $('timer').textContent=''; delete cache.limitLbl;
 }
 
-function onNet(m){
-  if(m.t==='full'){ netStatus('Oda dolu! (en fazla 2 oyuncu)'); const s=ws; ws=null; s.close(); }
-  else if(m.t==='joined'){
-    joined=true; slot=m.slot; peer=m.peer; remote.live=false;
-    $('enterBtn').classList.remove('hidden');
-    netStatus(peer?'Rakip odada.':'Odaya katıldın, rakip bekleniyor…');
+/* ---- Modeller ---- */
+const blueBody=lam({color:0x2f6f9a});
+function label(text){
+  const c=document.createElement('canvas'); c.width=256; c.height=48;
+  const g=c.getContext('2d'); g.font='bold 30px sans-serif'; g.textAlign='center'; g.fillStyle='#8fdcff'; g.strokeStyle='#000'; g.lineWidth=4;
+  g.strokeText(text,128,34); g.fillText(text,128,34);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
+  s.position.y=2.3; s.scale.set(1.6,.3,1); return s;
+}
+function makeModel(e){
+  if(e.g) scene.remove(e.g);
+  const g=foe.g.clone(true), ally=e.team===me().team;
+  g.position.set(0,0,0); g.rotation.set(0,0,0); g.visible=false;
+  e.legs=foe.legs.map(l=>g.children[foe.g.children.indexOf(l)]);
+  if(ally){ g.traverse(o=>{ if(o.material===foe.mat) o.material=blueBody; }); g.add(label(e.name)); }
+  e.g=g; scene.add(g);
+}
+function syncPlayers(list){
+  const ids=new Set(list.map(p=>p.id));
+  for(const [id,e] of ents) if(!ids.has(id)){ if(e.g) scene.remove(e.g); ents.delete(id); }
+  for(const p of list){
+    const e=ents.get(p.id)||{x:0,y:0,z:0,yaw:0,pitch:0,hp:0,live:false,fresh:true,walk:0,flinch:0,alive:false};
+    Object.assign(e,p); ents.set(p.id,e);
   }
-  else if(m.t==='peer_join'){ peer=true; remote.live=false; myScore=foeScore=0; netStatus('Rakip katıldı.'); }
-  else if(m.t==='peer_leave'){ peer=remote.live=false; netStatus('Rakip ayrıldı.'); }
-  else if(m.t==='state'||m.t==='spawn'){
-    if(![m.x,m.y,m.z,m.yaw,m.pitch,m.hp].every(Number.isFinite)) return;
-    if(m.t==='spawn'||!remote.live) remote.fresh=true;
-    Object.assign(remote,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,hp:m.hp,live:true});
+  for(const e of ents.values()) if(e.id!==myId&&(!e.g||e.modelTeam!==e.team+':'+me().team)){ makeModel(e); e.modelTeam=e.team+':'+me().team; }
+}
+function spawnPoint(e){
+  const mates=[...ents.values()].filter(o=>o.team===e.team).map(o=>o.id).sort((a,b)=>a-b);
+  const x=(mates.indexOf(e.id)-(mates.length-1)/2)*2.4, c=nearestOpen(x,e.team===1?SPAWN:-SPAWN);
+  return V3(cellX(c),height[c],cellZ(c));
+}
+
+/* ---- Gelen mesajlar ---- */
+function onNet(m){
+  if(m.t==='error'){ leaveRoom(); netStatus(m.text); }
+  else if(m.t==='notice') netStatus(m.text);
+  else if(m.t==='joined') myId=m.id;
+  else if(m.t==='lobby'){
+    const first=!code||$('mLobby').classList.contains('hidden')&&!$('mNet').classList.contains('hidden');
+    code=m.code; hostId=m.host; cfg=m.settings; playing=m.playing; syncPlayers(m.players);
+    netStatus(''); if(first) show('mLobby');
+    renderLobby();
+  }
+  else if(m.t==='abort'){ playing=false; netPhase=''; if(online){ online=false; toMenu_keepRoom(); } netStatus('Takımda oyuncu kalmadı, lobiye dönüldü.'); }
+  else if(m.t==='chat') say('['+m.name+'] '+m.text);
+  else if(m.t==='buy_phase') onBuyPhase(m);
+  else if(m.t==='round_start') onRoundStart(m);
+  else if(m.t==='round_end') onRoundEnd(m);
+  else if(m.t==='hit') onHit(m);
+  else if(m.t==='kill') onKill(m);
+  else if(m.t==='state'){
+    const e=ents.get(m.id);
+    if(!e||![m.x,m.y,m.z,m.yaw,m.pitch,m.hp].every(Number.isFinite)) return;
+    if(!e.live) e.fresh=true;
+    Object.assign(e,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,hp:m.hp,live:true});
   }
   else if(!online) return;
+  else if(m.t==='nade'){
+    if(!NADES[m.k]||![m.x,m.y,m.z,m.vx,m.vy,m.vz].every(Number.isFinite)) return;
+    const b=ball(NADES[m.k].col); b.scale.setScalar(.12); b.position.set(m.x,m.y,m.z);
+    flying.push({type:m.k,m:b,v:V3(m.vx,m.vy,m.vz),t:NADES[m.k].fuse,remote:true});
+  }
   else if(m.t==='shot'){
     if(![m.x,m.y,m.z,m.yaw,m.pitch].every(Number.isFinite)) return;
-    const from=V3(m.x,m.y,m.z), c=Math.cos(m.pitch);
-    const d=V3(-Math.sin(m.yaw)*c, Math.sin(m.pitch), -Math.cos(m.yaw)*c);
-    tracer(from.clone().addScaledVector(d,.9), from.clone().addScaledVector(d,Math.min(80,rayWorld(from,d,80))), 0xff7040);
-    const s=spatial(from); muffled(s.cut,()=>sfx.foe(s.v,s.pan));
-  }
-  else if(m.t==='hit'){
-    if(!dead&&Number.isFinite(m.dmg)) hurtPlayer(clamp(m.dmg,0,200),!!m.head,String(m.name).slice(0,30));
-  }
-  else if(m.t==='die'){
-    myScore++; remote.hp=0; stats.k++; banner('RAKİBİ VURDUN',1.5);
-    killFeed('SEN',String(m.name).slice(0,30),'RAKİP',!!m.head);
+    shotFx(V3(m.x,m.y,m.z),m.yaw,m.pitch);
   }
 }
+function shotFx(from,yaw,pitch){
+  const c=Math.cos(pitch), d=V3(-Math.sin(yaw)*c,Math.sin(pitch),-Math.cos(yaw)*c);
+  tracer(from.clone().addScaledVector(d,.9), from.clone().addScaledVector(d,Math.min(80,rayWorld(from,d,80))), 0xff7040);
+  const s=spatial(from); muffled(s.cut,()=>sfx.foe(s.v,s.pan));
+}
+function toMenu_keepRoom(){ unlocked=true; if(document.pointerLockElement) document.exitPointerLock(); toMenu(); show('mLobby'); renderLobby(); }
 
-const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,hp:player.hp});
+function onHit(m){
+  if(!Number.isFinite(m.dmg)) return;
+  if(m.to===myId){
+    if(!online||dead) return;
+    const a=ents.get(m.from); lastBy=m.from;
+    hurtPlayer(m.dmg,!!m.head,m.name,a&&a.g?a.g.position:player.pos);
+    return;
+  }
+  const b=ents.get(m.to);
+  if(!isHost()||!b||!b.bot||b.hp<=0) return;
+  b.hp-=m.dmg; b.flinch=m.head?.22:.1; b.lastSeen=m.from;
+  if(b.hp<=0){ b.hp=0; send({t:'die',id:b.id,by:m.from,name:m.name,head:m.head}); }
+}
+function onKill(m){
+  const v=ents.get(m.id), k=ents.get(m.by);
+  if(!v||!k) return;
+  v.alive=false; v.hp=0;
+  if(m.by===myId&&m.id!==myId) stats.k++;
+  killFeed(k.id===myId?'SEN':k.name, m.name, v.id===myId?'SEN':v.name, m.head);
+}
 
-/* ---- Doğma / başlatma ---- */
+/* ---- Doğma ve tur döngüsü ---- */
 function spawn(){
-  dead=false; deathT=shakeT=0;
-  player.pos.set(0,0,slot===1?SPAWN:-SPAWN); player.vel.set(0,0,0);
-  player.yaw=slot===1?0:Math.PI; player.pitch=0; player.hp=100; player.armor=0;
+  dead=false; died=false; deathT=shakeT=0;
+  player.pos.copy(spawnPoint(me())); player.vel.set(0,0,0);
+  player.yaw=me().team===1?0:Math.PI; player.pitch=0; player.hp=cfg.hp; // zırh turlar arasında korunur
   player.onGround=true; player.crouch=player.slide=player.sl=player.slideCd=0;
   for(const w of weapons){ w.mag=w.size; w.res=w.maxRes; w.cd=0; }
   reloadT=0; aiming=firing=false; ads=0; recoil=0; dmgFlash=0;
-  switchWeapon(primary); updateCamera(); send(myState('spawn'));
+  switchWeapon(primary??sidearm); updateCamera(); send(myState('state'));
 }
-
+const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,hp:player.hp});
 function startOnline(){
   for(const k in cheats) if(cheats[k]) toggle(k);
-  online=true; resetStats(); clearNades(); setBuy(false,false); setBarriers(false);
-  $('feed').textContent=$('log').textContent=$('timer').textContent='';
-  myScore=foeScore=0; round=1; phase='fight'; phaseT=0;
-  primary=0; sidearm=2; inv={he:0,smoke:0,flash:0};
-  Object.assign(foe,{primary:0,sidearm:2,armor:0}); resetFoe(); foe.hp=100;
-  spawn();
+  online=true; resetStats(); $('feed').textContent=$('log').textContent='';
+  foe.g.visible=false; clearNades(); setBuy(false,false);
+  round=1; myScore=foeScore=0; phase='over'; phaseT=0; dead=true; died=true; player.hp=0; player.vel.set(0,0,0);
+  primary=null; sidearm=2; credits=cfg.money;
+  banner('OYUNCULAR BEKLENİYOR…',4);
+}
+function setScore(score){ myScore=score[me().team]; foeScore=score[3-me().team]; }
+
+function onBuyPhase(m){
+  cfg=m.settings; netPhase='buy'; playing=true;
+  for(const e of ents.values()){
+    e.alive=m.alive.includes(e.id); e.hp=e.alive?cfg.hp:0; e.live=false; e.fresh=true; e.path=[]; e.lastSeen=0;
+    if(e.bot&&isHost()){ const p=spawnPoint(e); Object.assign(e,{x:p.x,y:p.y,z:p.z,yaw:e.team===1?0:Math.PI,pitch:0,live:true,cool:1}); }
+  }
+  if(!online||!m.alive.includes(myId)) return;
+  buyEnds=performance.now()+m.duration*1000; round=m.round; setScore(m.score);
+  if(m.fresh){ credits=cfg.money; resetStats(); $('feed').textContent=''; }
+  if(m.fresh||died){ primary=null; sidearm=2; player.armor=0; inv={he:0,smoke:0,flash:0}; }
+  setBuy(false,false); clearNades();
+  phase='buy'; phaseT=m.duration; lastCount=0;
+  spawn(); setBarriers(cfg.barrier);
+  shopStart={credits,primary,sidearm,armor:player.armor,inv:{...inv}};
+  tip(''); banner('SATIN ALMA — B',2);
+}
+function onRoundStart(m){
+  netPhase='live';
+  if(!online) return;
+  round=m.round; setScore(m.score); setBuy(false); clearNades();
+  phase='fight'; phaseT=0; setBarriers(false);
+  $('timer').textContent=''; banner(dead?'SONRAKİ TURU BEKLE':'SAVAŞ!',.8); sfx.beep(1040);
+}
+function onRoundEnd(m){
+  netPhase='end';
+  if(!online) return;
+  const won=m.winner===me().team;
+  setScore(m.score); phase='over'; firing=aiming=false; holding=false;
+  credits=Math.min(Math.max(9000,cfg.money),credits+(won?3000:1900)); say('+'+(won?3000:1900)+' kredi');
+  if(m.over) banner((won?'ZAFER ':'YENİLGİ ')+myScore+' — '+foeScore+' · yeni maç başlıyor',5.5);
+  else banner(won?'TURU KAZANDIN':'TURU KAYBETTİN',2.5);
+  won?sfx.win():sfx.lose();
 }
 
-/* 25 Hz durum gönderimi ve yeniden doğma */
-setInterval(()=>{
-  if(!online) return;
-  if(dead&&performance.now()>=respawnAt) spawn();
-  send(myState('state'));
-},40);
-
-/* ---- Rakip interpolasyonu ---- */
-function updateRemote(dt){
-  foe.g.visible=remote.live;
-  if(!remote.live) return;
-  const p=foe.g.position, ox=p.x, oz=p.z, k=1-Math.exp(-dt*15);
-  const to=V3(remote.x,remote.y,remote.z), face=remote.yaw+Math.PI;
-  if(remote.fresh||p.distanceTo(to)>5){ p.copy(to); foe.g.rotation.y=face; remote.fresh=false; }
-  else {
-    p.lerp(to,k);
-    const d=face-foe.g.rotation.y;
-    foe.g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*k;
+/* ---- Bot yapay zekâsı (yalnızca oda kurucusunda çalışır) ---- */
+const headOf=e=>e.id===myId?V3(player.pos.x,player.pos.y+1.55-.55*player.crouch,player.pos.z):V3(e.x,e.y+1.6,e.z);
+const upright=e=>e.id===myId?online&&!dead:e.hp>0&&e.live;
+function botStep(b,dt){
+  const skill=DIFF[settings.diff], eye=V3(b.x,b.y+1.6,b.z);
+  let goal=null, seen=null, near=1e9, far=1e9;
+  for(const o of ents.values()){
+    if(o.team===b.team||!upright(o)) continue;
+    const at=headOf(o), d=eye.distanceTo(at);
+    if(d<far){ far=d; goal=at; }
+    if(d<near&&d<45&&canSee(eye,at)&&!smoked(eye,at)){ near=d; seen={o,at}; }
   }
-  const moved=Math.hypot(p.x-ox,p.z-oz);
-  remote.walk+=moved*3.2;
-  const leg=moved>.005?Math.sin(remote.walk)*.6:0;
-  foe.legs[0].rotation.x=leg; foe.legs[1].rotation.x=-leg;
-  foe.flinch=Math.max(0,(foe.flinch||0)-dt);
-  foe.g.rotation.x=remote.hp<=0?-Math.PI/2:-foe.flinch;
+  if(seen){
+    b.yaw=Math.atan2(b.x-seen.at.x,b.z-seen.at.z); b.cool-=dt;
+    if(b.cool<=0){
+      const w=weapons[0]; b.cool=rand(.35,.65);
+      const head=Math.random()<.15, hit=Math.random()<clamp(.7-near/70,.12,.65);
+      b.pitch=Math.atan2(seen.at.y-eye.y,near)+(hit?0:rand(-.08,.08));
+      send({t:'shot',id:b.id,x:eye.x,y:eye.y,z:eye.z,yaw:b.yaw+(hit?0:rand(-.08,.08)),pitch:b.pitch});
+      if(online) shotFx(eye,b.yaw,b.pitch);
+      if(hit) send({t:'hit',from:b.id,to:seen.o.id,dmg:w.dmg*skill.dmgK*(head?1.8:1)*dmgAt(w,near),head,name:w.name});
+    }
+  } else b.cool=Math.max(b.cool,.45); // görünce hemen ateş etmez
+  if(!goal||(seen&&near<16)) return;
+  b.repath=(b.repath||0)-dt;
+  if(b.repath<=0||!b.path.length){ b.repath=rand(1,1.6); b.path=findPath(nearestOpen(b.x,b.z),nearestOpen(goal.x,goal.z))||[]; }
+  if(!b.path.length) return;
+  const c=b.path[0], dx=cellX(c)-b.x, dz=cellZ(c)-b.z, d=Math.hypot(dx,dz);
+  if(d<.25){ b.path.shift(); return; }
+  const s=Math.min(d,skill.speed*(seen?.5:1)*dt);
+  b.x+=dx/d*s; b.z+=dz/d*s; b.y=floorAt(b.x,b.z,b.y,.36,.45);
+  if(!seen) b.yaw=Math.atan2(-dx,-dz);
+}
+
+/* 20 Hz durum gönderimi ve bot simülasyonu */
+setInterval(()=>{
+  if(online) send(myState('state'));
+  if(!isHost()||!playing) return;
+  for(const b of ents.values()){
+    if(!b.bot||!b.live) continue;
+    if(netPhase==='live'&&b.alive&&b.hp>0) botStep(b,.05);
+    send({t:'state',id:b.id,x:b.x,y:b.y,z:b.z,yaw:b.yaw,pitch:b.pitch,hp:b.hp});
+  }
+},50);
+
+/* ---- İnterpolasyon ---- */
+function updateRemotes(dt){
+  foe.g.visible=false;
+  const k=1-Math.exp(-dt*15);
+  for(const e of ents.values()){
+    if(e.id===myId||!e.g) continue;
+    e.g.visible=e.live&&(!barriersOn||e.team===me().team);
+    const p=e.g.position, ox=p.x, oz=p.z, to=V3(e.x,e.y,e.z), face=e.yaw+Math.PI;
+    if(e.fresh||p.distanceTo(to)>5){ p.copy(to); e.g.rotation.y=face; e.fresh=false; }
+    else { p.lerp(to,k); const d=face-e.g.rotation.y; e.g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*k; }
+    const moved=Math.hypot(p.x-ox,p.z-oz); e.walk+=moved*3.2;
+    const leg=moved>.005?Math.sin(e.walk)*.6:0;
+    e.legs[0].rotation.x=leg; e.legs[1].rotation.x=-leg;
+    e.flinch=Math.max(0,e.flinch-dt);
+    e.g.rotation.order='YXZ'; e.g.rotation.x=e.hp<=0?-Math.PI/2:-e.flinch;
+  }
 }
 
 /* ---- Oyun fonksiyonlarını çevrimiçi moda bağlama ---- */
+const botTargets=targets;
+targets=()=>{
+  if(!online) return botTargets();
+  return [...ents.values()].filter(e=>e.id!==myId&&upright(e)&&(cfg.ff||e.team!==me().team))
+    .map(e=>({id:e.id,p:e.g.position,yaw:e.g.rotation.y}));
+};
 const botTick=tick;
 tick=function(dt){
   if(!online) return botTick(dt);
   shakeT=Math.max(0,shakeT-dt); if(deathT>0) deathT+=dt;
-  if(!dead) updatePlayer(dt);            // client-side prediction: hareket anında yerelde
-  updateRemote(dt); updateCamera();
+  if(phase==='buy'){
+    barrierTime.value+=dt;
+    phaseT=Math.max(0,(buyEnds-performance.now())/1000); // duraklatılsa da sayaç sunucuyla uyumlu kalır
+    const n=Math.ceil(phaseT);
+    $('timer').textContent='SATIN ALMA '+n+' sn · '+credits+' kredi';
+    if(buyOpen) $('bTime').textContent='0:'+String(n).padStart(2,'0');
+    if(n>0&&n<=3&&n!==lastCount){ lastCount=n; sfx.beep(520); }
+  }
+  if(!dead) updatePlayer(dt);
+  updateRemotes(dt); updateCamera();
   cooldown-=dt; for(const w of weapons) if(w.cd>0) w.cd-=dt;
   bloom=Math.max(0,bloom-dt*3);
-  if(!dead&&(queued>0||(firing&&weapons[cur].auto))&&shoot()!==false) queued=0;
+  if(!dead&&phase==='fight'&&(queued>0||(firing&&weapons[cur].auto))&&shoot()!==false) queued=0;
   queued=Math.max(0,queued-dt);
   updateWeapon(dt); updateEffects(dt); updateSmoke(dt); updateNades(dt); updateHUD(dt);
-  $('limitLbl').textContent='ONLINE';
+  $('limitLbl').textContent='HEDEF '+cfg.limit;
+  $('hpBar').style.width=Math.min(100,player.hp/cfg.hp*100)+'%';
 };
-
 const botShoot=shoot;
 shoot=function(heavy){
   if(!online) return botShoot(heavy);
-  if(dead) return false;
+  if(dead||phase!=='fight') return false;
   const w=weapons[cur], mag=w.mag, result=botShoot(heavy);
-  if(w.mag<mag){
-    const c=camera.position;
-    send({t:'shot',x:c.x,y:c.y,z:c.z,yaw:player.yaw,pitch:player.pitch});
-  }
+  if(w.mag<mag){ const c=camera.position; send({t:'shot',x:c.x,y:c.y,z:c.z,yaw:player.yaw,pitch:player.pitch}); }
   return result;
 };
-
 const botDamage=damageFoe;
-damageFoe=function(dmg,head,point,name){
+damageFoe=function(dmg,head,point,name,id){
   if(!online) return botDamage(dmg,head,point,name);
-  if(!remote.live||remote.hp<=0) return;
-  send({t:'hit',dmg,head,name});
-  stats.hits++; stats.dealt+=dmg; if(head) stats.hs++;
+  const e=ents.get(id); if(!e||e.hp<=0) return;
+  send({t:'hit',to:id,dmg,head,name});
+  stats.dealt+=dmg; if(head) stats.hs++;
   const v=point.clone().project(camera);
   if(v.z<1) popup(head?'dn head':'dn',Math.round(dmg),(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight);
-  foe.flinch=head?.22:.1; hitT=.15; $('hit').style.color=head?'#ffd040':'#fff';
+  e.flinch=head?.22:.1; hitT=.15; $('hit').style.color=head?'#ffd040':'#fff';
   head?sfx.head():sfx.hit();
 };
-
+const botHurt=hurtPlayer;
+hurtPlayer=function(dmg,head,src,from,self){
+  if(online&&(dead||phase!=='fight')) return;
+  if(self) lastBy=myId;
+  botHurt(dmg,head,src,from,self);
+};
 const botEndRound=endRound;
 endRound=function(won){
   if(!online) return botEndRound(won);
   if(dead||player.hp>0) return;
-  dead=true; firing=aiming=false; deathT=.001; respawnAt=performance.now()+3000;
-  foeScore++; stats.d++; banner('ÖLDÜN — 3 sn',2.5);
-  killFeed('RAKİP',lastKill?.name??'?','SEN',lastKill?.head);
-  send({t:'die',name:lastKill?.name??'?',head:!!lastKill?.head});
-  send(myState('state')); lastKill=null;
+  dead=died=true; firing=aiming=false; deathT=.001; setBuy(false,false);
+  stats.d++;
+  send(myState('state'));
+  send({t:'die',by:lastBy,name:lastKill?.name??'?',head:!!lastKill?.head});
+  lastKill=null;
 };
-
+const botThrowNade=throwNade;
+throwNade=function(){
+  if(online&&dead) return;
+  const before=flying.length; botThrowNade();
+  if(!online||flying.length===before) return;
+  const g=flying[flying.length-1], p=g.m.position;
+  send({t:'nade',k:g.type,x:p.x,y:p.y,z:p.z,vx:g.v.x,vy:g.v.y,vz:g.v.z});
+};
+const botExplode=explode;
+explode=function(g){
+  // başkasının el bombasının hasarı 'hit' mesajıyla gelir; burada yalnızca efekt
+  if(g.remote&&g.type==='he'){
+    const m=ball(0xff9a30,.8); m.position.copy(g.m.position); blasts.push({m,t:.25,r:4}); noise(.6,.9,300);
+    return;
+  }
+  botExplode(g);
+};
 const botCommand=command;
 command=function(t){
-  if(online&&t[0]==='/') return say('Çevrimiçi maçta hileler kapalı.');
-  botCommand(t);
+  if(!online) return botCommand(t);
+  if(t[0]==='/') return say('Çevrimiçi maçta hileler kapalı.');
+  send({t:'chat',text:t});
 };
 }
 </script>
