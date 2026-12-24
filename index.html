@@ -621,8 +621,8 @@ function buildKasbah(){
           : (k>0?[[37.2,7.4,3.4,matOchre],[34.9,13.6,3.8,matClay]]:[[36.4,10.8,3,matSand],[34.4,16.4,2.8,matClay]]))){
         box(k*x,s*z,w,3.6,.8,m); accent(c,.12,3.4,.86,k*(x>36?x-w/2:x+w/2),1.7,s*z);
       }
-      if(s>0){ crate(k*35.4,18.3,1.6,COVER,1.6); crate(k*38.9,k>0?2.4:4.2,2,2.2,2); }
-      else { crate(k*38.6,-19.4,2.4,COVER,1.4); crate(k*35.2,k>0?-3.6:-4.8,1.4,COVER,2.6); }
+
+
       for(const z of [3,6,13.5,16.5]) accent(c,1.06,3.4,.1,k*32.5,1.7,s*z);
     }
     if(s>0) building(17,s*15.25,6,12.5,matOchre);
@@ -645,45 +645,45 @@ function buildKasbah(){
       // Duşlar: iki perdeli S geçidi
       box(8.6,17.8,5.2,3.6,.8,matTile); box(11.7,12.2,4.6,3.6,.8,matTile);
       // Kısa A
-      box(22.3,16.4,4.2,2.6,1.6,matSand); box(26,11.2,3.4,2.6,2.2,matOchre);
-      awning(22.3,3.4,16.4,4.4,2.6,red); jar(21.2,2.6,16.4); jar(22.8,2.6,16.3,.8);
+      
+      
       // Nargile: kapı solda, pencere sağda
       box(-12.75,17,2.5,3.6,.8,matClay); box(-7.25,17,2.5,3.6,.8,matClay);
       box(-10.8,9.4,1.6,4.5,.8,matClay); box(-8,9.4,4,1.2,.8,matClay); box(-8,9.4,4,4.5,.8,matClay,2.6);
       cube(4,.12,1,wood,-8,1.24,9.4); cube(3.2,.55,.9,matClay,-12.5,4.25,9.4);
-      crate(-6.8,13.4,1.6,COVER,1.6);
+
       // Uzun B
-      crate(-21.2,17.2,3,2.6,2); crate(-26.9,12.4,2.6,COVER,2.2); box(-26.6,6.2,3,2.6,1.2,matSand);
-      awning(-21.2,3.4,17.2,3.6,2.8,blue); jar(-27.4,0,19.5,1.2);
+      
+      
       // A bölgesi
-      crate(23.6,4.8,2.4,COVER,2.4); crate(11.2,3.8,1.8,COVER,1.8); crate(15.4,7.3,1.6,COVER,1.6); crate(30.3,8.2,3.4,COVER,2);
-      jar(31.3,0,3.4,1.3);
+      
+      
       // B bölgesi
-      crate(-12.3,5.2,1.8,COVER,1.8); crate(-30.8,8.4,2,COVER,2.4);
-      jar(-31.3,0,3.1,1.3);
+      
+      
     } else {
       /* ======== KIRMIZI YARI ======== */
       // Duşlar: üç kısa perde, zikzak
       box(8.2,-17.4,4.4,3.6,.8,matTile); box(12,-13.6,4,3.6,.8,matTile); box(7.8,-10.4,3.6,3.6,.8,matTile);
       // Kısa A: yıkık duvar + istif sandık
-      box(24.4,-17.2,2.4,2.6,2.8,matOchre); box(21.6,-11.8,1.4,2.6,4.4,matSand); crate(27.6,-10.2,2,COVER,1.4);
-      awning(24.4,3.4,-17.2,3,3.4,red); jar(24,2.6,-17.6); jar(25,2.6,-16.6,.8);
+      
+      
       // Nargile: kapı sağda, pencere solda
       box(-12.6,-17.6,3.2,3.6,.8,matClay); box(-7,-17.6,2,3.6,.8,matClay);
       box(-9.2,-9.4,1.6,4.5,.8,matClay); box(-11.3,-9.4,2.6,1.2,.8,matClay); box(-11.3,-9.4,2.6,4.5,.8,matClay,2.6);
       cube(2.6,.12,1,wood,-11.3,1.24,-9.4); cube(2.8,.55,.9,matClay,-7.2,4.25,-9.4);
-      crate(-7.4,-14.6,1.4,COVER,2.4);
+      
       // Uzun B
-      crate(-23.4,-16.4,3.6,2.6,2.4); crate(-20.6,-10.6,2,COVER,2); box(-27.2,-9.6,1.4,2.6,3.2,matOchre); crate(-26.4,-3.8,2.2,COVER,1.4);
-      awning(-24,3.4,-16,3,4,blue); jar(-20.8,0,-19.8,1.2);
+      
+      
       // A bölgesi
-      crate(26.4,-7,2,2.6,1.8); crate(20.8,-4.6,3,COVER,1.2); crate(12.6,-6.6,1.4,2.6,2.4); crate(31,-5.4,2,COVER,2.8);
-      jar(30.6,0,-9.2,1.3);
+      
+      
       // B bölgesi
-      crate(-14.6,-6.8,2.8,COVER,1.4); crate(-28,-5.4,1.6,2.6,2.4); crate(-9.6,-3.8,1.4,COVER,1.4);
-      jar(-31.3,0,-6.2,1.3);
+      
+      
     }
-    box(29.5,s*2,3,3,.6,matTile); box(-29.5,s*2,3,3,.6,matTile);   // ışınlayıcı çıkışı paravanları
+
 
     /* ---- Tabelalar (doğma tarafına bakar) ---- */
     const ry=s>0?0:Math.PI, z=s*22.55;
@@ -752,9 +752,9 @@ function buildKasbah(){
     // halılar (yamuk serilmiş), sandık yığınları, saksıda palmiyeler
     for(const [x,z,a] of (s>0?[[-6.4,34.6,.25],[8,31,-.4]]:[[-12,30.5,-.2],[9,35,.5]])){
       cube(2.6,.02,3.4,red,x,.02,s*z,a); cube(2,.02,2.8,cream,x,.03,s*z,a); cube(1.4,.02,2.2,team,x,.04,s*z,a); }
-    for(const [x,z,w,h,d] of (s>0
-        ? [[-38.9,24.6,2.2,COVER,2],[-37.4,23.6,1.2,.9,1.2],[39,27,2,COVER,2.6],[-16.4,23.6,1.8,COVER,1.8],[20.4,24,2.6,COVER,1.2],[13.4,27,1.2,.9,1.2]]
-        : [[38.4,23.8,2.8,COVER,1.6],[-39,31,2,COVER,3],[-13.6,24.4,2.4,COVER,1.4],[15.2,23.4,1.4,COVER,2.2],[-33,24,1.6,COVER,1.6],[25,23.8,1.2,.9,1.2]])) crate(x,s*z,w,h,d);
+
+
+
     for(const [x,z,h] of (s>0?[[-23.5,33.6,4.8],[14.5,34.8,3.8],[-8.4,39.2,5.2],[11,39,4]]:[[-25.6,27.4,4.2],[24,33.6,5],[7.4,39.2,3.8],[-9.6,38.6,4.8]])){
       box(x,s*z,1.4,.6,1.4,matTile); palm(x,s*z,.6,h); }
     jar(s>0?-4.2:3.6,0,s*23.3,1.3); jar(s>0?5.4:-5.6,0,s*23.4,.9); jar(s>0?15.6:-18.2,0,s*26,1.1);
@@ -774,23 +774,47 @@ function buildKasbah(){
     cube(2.2,.02,3.2,red,k*36,.02,s*15); cube(1.7,.02,2.7,cream,k*36,.03,s*15); cube(1.2,.02,2.2,blue,k*36,.04,s*15);
     palm(k*39.2,s*20.8,0,5.2);
   }
-  // moloz: duvar diplerine yamuk tahta ve taşlar (yalnız süs; her açılışta aynı yerde)
-  { let n=7; const r=()=>(n=(n*16807)%2147483647)/2147483647;
-    const walls=solids.filter(o=>o.min.y<=0&&o.max.y>1&&o.max.x-o.min.x<13&&o.max.z-o.min.z<13);
-    for(let i=0;i<170;i++){ const o=walls[r()*walls.length|0], x=o.min.x-.5+r()*(o.max.x-o.min.x+1), z=r()<.5?o.min.z-.35:o.max.z+.35;
-      if(Math.abs(x)>39.5||Math.abs(z)>39.5) continue;
-      if(r()<.3) cube(.9+r()*.9,.07,.2,wood,x,.05,z,r()*6.3); else cube(.15+r()*.35,.1+r()*.14,.15+r()*.3,[matClay,matSand,matOchre][r()*3|0],x,.07,z,r()*6.3); }
+  // doğma çıkışı duvarları (Arena'daki gibi): karşı doğmayı uzaktan görmeyi keser
+  for(const [x,z,w] of [[22,19,4],[-11,20.4,5],[-23,-19,5]]) box(x,z,w,3.4,1,matSand);
+
+  /* ---- Site kuleleri ve duvarları ---- */
+  { // A: çinili, kubbeli yuvarlak minare
+    const x=25.4, z=-6.2;
+    box(x,z,2.8,4,2.8,matSand);                                   // çarpışan kare kaide
+    cube(3.1,.3,3.1,matTile,x,4.1,z);
+    deco(new THREE.CylinderGeometry(1.05,1.3,7,14),matOchre,x,7.7,z);
+    for(const y of [6,9.4]) deco(new THREE.CylinderGeometry(1.28,1.28,.3,14),matTile,x,y,z);
+    deco(new THREE.CylinderGeometry(1.8,1.2,.5,14),matClay,x,11.4,z);                 // şerefe
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4; cube(.12,.8,.12,wood,x+Math.cos(a)*1.6,12,z+Math.sin(a)*1.6); }
+    deco(new THREE.CylinderGeometry(.8,.85,1.8,12),cream,x,12.5,z);
+    deco(new THREE.SphereGeometry(1.05,16,10,0,Math.PI*2,0,Math.PI/2),dome,x,13.4,z);
+    deco(new THREE.ConeGeometry(.12,1.2,8),brassM,x,15,z);
   }
+  { // B: kerpiç rüzgâr kulesi (kare, yarıklı tepe, ahşap kirişler)
+    const x=-19.2, z=6.6;
+    box(x,z,3.2,8.5,3.2,matClay);
+    for(const y of [3,5.4,7.6]) for(const k of [-1,1]){ cube(.14,.14,4,wood,x+k*.9,y,z); cube(4,.14,.14,wood,x,y+.3,z+k*.9); }
+    cube(3.5,.25,3.5,matSand,x,8.6,z);
+    for(const i of [-1,1]) for(const j of [-1,1]) cube(.5,2.6,.5,matClay,x+i*1.25,10,z+j*1.25);
+    for(const k of [-1,1]){ cube(.2,2.6,2,matIron,x+k*.5,10,z); cube(2,2.6,.2,matIron,x,10,z+k*.5); }
+    cube(3.6,.4,3.6,matOchre,x,11.5,z);
+    cube(.06,1.1,1.5,red,x-1.75,7,z);                             // sancak
+  }
+  for(const [x,z,w,d,m] of [[16,3.8,.8,4.6,matOchre],[20.2,-8.2,4.6,.8,matSand],[28,5.4,3.4,.8,matClay],   // A
+                            [-15.2,-6.4,.8,4.4,matSand],[-23.6,-7.6,4,.8,matOchre],[-25.2,4.4,.8,3.6,matClay]]){ // B
+    box(x,z,w,3,d,m); cube(w+.15,.2,d+.15,matTile,x,3.05,z);
+  }
+
   /* ---- Ortadaki (z=0) parçalar ---- */
   for(const k of [-1,1]) box(k*32.5,0,1,4.8,6,matClay);
   box(0,0,6,5,3,matSand);                           // göbeğin ortası; iki yanında ışınlayıcı nişleri
   cube(6.2,.25,3.2,matClay,0,5.1,0);
-  box(18,0,4,2.6,3,matTile);                        // A: su deposu
-  cube(3.4,.3,2.4,brassM,18,2.75,0);
-  box(-18,0,5,2.2,4,matSand);                       // B: teras
-  box(-24,0,3,2.6,3,matOchre);                      // B: çeşme sütunu
-  cube(3.2,.2,3.2,matTile,-24,2.7,0); jar(-24,2.8,0,1.2);
-  crate(-9.5,0,2,2.6,2);
+
+  
+
+
+  
+
   // bölge harfleri (yerde ve dış duvarda)
   for(const [t,x,fx] of [['A',21.5,39.95],['B',-14,-39.95]]){
     sign(t,'#8a2f1d',x,.03,0,0,14).rotation.set(-Math.PI/2,0,x>0?Math.PI/2:-Math.PI/2);
@@ -906,13 +930,13 @@ function buildUcurum(){
         const o=cube(w,.25,w*.8,matSlab,side*a,y,s*z); o.rotation.set(r*.6,r,r*.4); o.updateMatrix(); }
       // koridor kemeri, kolon ve alçak siper: her köşede farklı
       { const [az,rx,rz,cx,cz]=s>0?(side>0?[13.6,34.6,17.2,36.9,20.2]:[15.2,36,18.4,33.4,19.6]):(side>0?[15.8,35.8,18.8,33.2,14.2]:[12.8,34,16,36.6,19]);
-        arch(side*32.6,s*az,side*37.4,s*az); ruin(side*rx,s*rz,1.2,3.4,1.2); crate(side*cx,s*cz,1.6,COVER,1.2); }
+        arch(side*32.6,s*az,side*37.4,s*az); }
       // açık gezinti yolu: alçak korkuluk + fener direği
       P(32,32.4,2,5,0,1.1); P(37.6,38,0,6,0,1.1);
       for(const z of [5.5,12.5]){ cube(.12,2.6,.12,matHull,side*37.7,1.3,s*z); deco(new THREE.OctahedronGeometry(.22),cyan,side*37.7,2.85,s*z); }
     }
-    part(34.6,37.6,-.5,.5,0,2.6);                    // dış hat orta siperi (dıştaki yarı)
-    for(const z of [-4,4]) part(32.4,35,z-.4,z+.4,0,2.6); // içteki iki perde: 40 m'lik düz hat S geçidine döner
+
+
     deco(new THREE.OctahedronGeometry(.35),cyan,side*35,3,0);
     // bölge rengi (A turuncu, B mor): yol girişleri, dış hat perdeleri ve halat kulesi okunur olsun
     const zc=side>0?0xffb04a:0xc07bff;
@@ -924,7 +948,7 @@ function buildUcurum(){
     // ana yol üstünde kemerli balkon (rampayla çıkılır)
     for(const s of [1,-1]){
       const P=(a0,a1,z0,z1,y0,y1,m)=>part(a0,a1,...(s>0?[z0,z1]:[-z1,-z0]),y0,y1,m);
-      { const [x,z]=s>0?(side>0?[13.4,10.2]:[18.6,8]):(side>0?[17.8,7.4]:[12.2,11]); crate(side*x,s*z,1.6,COVER,1.2); }
+      { const [x,z]=s>0?(side>0?[13.4,10.2]:[18.6,8]):(side>0?[17.8,7.4]:[12.2,11]); }
       deco(new THREE.TorusGeometry(.8,.04,8,32),gold,side*16,.04,s*6,0,-Math.PI/2);
       deco(new THREE.OctahedronGeometry(.18),amber,side*16,.3,s*6);
       // hızlı rotasyon hattındaki kemerler
@@ -961,31 +985,55 @@ function buildUcurum(){
     if(s>0){
       /* ======== MAVİ YARI ======== */
       mono(9,17.6,6,1.4,7.8); mono(-9.4,17,5.4,1.6,6); mono(.4,11.2,2,3,7);
-      ruin(13.8,15.6,3.6,2.8,1.6); ruin(18.4,12.2,4,2.6,1.4);
-      ruin(-14.6,16.8,3,2.8,2.2); ruin(-17.4,11.4,4.4,2.6,1.2);
-      ruin(-.6,17.6,6.4,2.8,1.4); ruin(3.9,8.8,1.6,2.6,1.4); ruin(-3.8,9.6,1.4,2.6,2);
-      crate(16.2,4.2,2,COVER,2); ruin(13.6,7,2,2.6,1.4); crate(21.4,6.6,1.6,COVER,1.6);
+      
+      
+      
+      
       mono(28,15,6,1.4,6.6); mono(24,13,6,1.4,7.6);
-      ruin(-14.4,4.6,2,2.6,1.6); crate(-23,3.8,2.4,COVER,2.4); ruin(-26.25,7,3.5,2.6,1.2);
+      
     } else {
       /* ======== KIRMIZI YARI ======== */
       mono(10,-16.4,4.6,2.2,6.2); mono(-8.2,-18.6,5.4,1.2,8.4); mono(-.6,-10.4,3,2,7.4);
-      ruin(16.8,-17,2.4,2.8,2.6); ruin(14.2,-11.6,2.6,2.6,1.2); crate(19,-13.8,1.4,COVER,2.2);
-      ruin(-17.6,-15.4,2.4,2.8,2.4); ruin(-13.8,-10.6,3,2.6,1.4);
-      ruin(2.4,-18,4.4,2.8,1.4); ruin(-4.6,-16,1.4,2.6,2.4); ruin(4.4,-7.4,1.4,2.6,2.4); ruin(-4.2,-11.2,2,2.6,1.2);
+      
+      
+      
       mono(-30,-10,4,1.4,6.4);
-      crate(14.4,-3.6,1.6,COVER,2.6); ruin(17.6,-6.6,1.4,2.6,2.6); crate(23.6,-5.4,2.2,COVER,1.4);
-      ruin(-16.4,-6.2,1.4,2.6,2.8); crate(-25.4,-3.4,1.6,COVER,2); ruin(-26.25,-5.6,3.5,2.6,1.2); crate(-21.6,-8,1.8,COVER,1.4);
+      
+      
     }
+  }
+  // doğma çıkışı duvarları (Arena'daki gibi): karşı doğmayı uzaktan görmeyi keser
+  for(const [x,z,w] of [[15,18,5],[-15,18,5],[1,19,5],[-21,19,5],[21,19,5],[-15,-18,5],[16,-19,5],[-3,-19,4],[3,-19,4],[-21,-19,5]]) box(x,z,w,3.4,1,matRuin);
+  /* ---- Site kuleleri ve duvarları ---- */
+  const rings=[];
+  { // A: ince enerji kulesi, tepede dönen halkalar
+    const x=19.6, z=-6;
+    box(x,z,2.8,3,2.8,matHull);
+    cube(3,.14,3,amber,x,3.05,z);
+    deco(new THREE.CylinderGeometry(.55,1.1,9,8),matHull,x,7.5,z);
+    for(const y of [5,7.5,10]) deco(new THREE.TorusGeometry(1.1,.07,8,24),amber,x,y,z,0,Math.PI/2);
+    for(const [r,y] of [[2,12.4],[1.4,13.4]]){ const o=still(new THREE.TorusGeometry(r,.1,8,40),amber,x,y,z); rings.push(o); }
+    deco(new THREE.OctahedronGeometry(.8),amber,x,13,z);
+  }
+  { // B: iki farklı boyda taş dikilitaş, arasında süzülen kristal
+    const x=-13.4, z=5.6;
+    box(x-1,z,1.2,9.5,2.2,matRuin); box(x+1.1,z,1,6.2,2.2,matRuin);
+    for(const y of [2.5,5]){ cube(1.34,.12,2.34,cyan,x-1,y,z); cube(1.14,.12,2.34,cyan,x+1.1,y,z); }
+    cube(1.5,.4,2.5,matHull,x-1,9.7,z); cube(3.4,.5,.6,matRuin,x+.1,6.5,z);
+    const gem=still(new THREE.OctahedronGeometry(.75),cyan,x+.6,8.6,z); gem.scale.y=1.7; rings.push(gem);
+  }
+  for(const [x,z,w,d] of [[13,4.4,.8,4],[22,5.8,4.4,.8],[26.4,-6,.8,3.6],            // A
+                          [-14.6,-6.2,4.2,.8],[-24.4,-3.8,.8,4],[-22.6,6.4,3.6,.8]]){ // B
+    box(x,z,w,3,d,matRuin); cube(w+.12,.14,d+.12,matHull,x,3.05,z); cube(w+.04,.08,d+.04,cyan,x,1.7,z);
   }
   ruin(0,0,3,3.2,3);                                 // orta: arşiv sütunu
   cube(1.2,1.2,1.2,cyan,0,4.3,0,Math.PI/4);
-  ruin(5,0,1.6,2.6,1.8); ruin(-5,0,1.6,2.6,1.8);
-  ruin(19,0,2,2.6,3);                                // A: reaktör
+  
+  // A: reaktör
   box(25.5,0,5,2.6,4,matHull);                       // A: kule
   cube(5.1,.1,4.1,amber,25.5,2.3,0);
-  ruin(-11.1,0,2,2.8,2.2);
-  ruin(-23,0,1.6,2.6,2);
+  
+  
   // halat
   for(const l of MAPS.ucurum.lifts){
     deco(new THREE.CylinderGeometry(.04,.04,6,8),amber,l.x+.35,3,l.z);
@@ -1040,6 +1088,7 @@ function buildUcurum(){
     seeds.forEach(([x,y,z],i)=>{ motes[i*3]=x+Math.sin(t*.3+i)*.6; motes[i*3+1]=((y+t*(.5+(i%5)*.15))%30)-22+(i%4)*4; motes[i*3+2]=z+Math.cos(t*.25+i)*.6; });
     geo.attributes.position.needsUpdate=true;
     for(const f of floaters){ f.g.position.y=f.y+Math.sin(t*.35+f.ph)*1.2; f.g.rotation.y=t*.03+f.ph; }
+    rings.forEach((o,i)=>{ if(i<2){ o.rotation.x=Math.PI/2+Math.sin(t*.9+i*2)*.35; o.rotation.y=t*(i?-.8:.6); } else o.rotation.y=t*.7; });
     for(const c of clouds) c.t.offset.set(t*c.speed,t*c.speed*.6);
     halo.rotation.z=t*.04;
   };
