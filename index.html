@@ -105,7 +105,7 @@
 #cin{width:100%;background:#000a;color:#fff;border:1px solid #6fd0ff;padding:6px;pointer-events:auto}
 #scope{inset:0;pointer-events:none;background:linear-gradient(#000,#000) 50%/1px 100% no-repeat,linear-gradient(#000,#000) 50%/100% 1px no-repeat,radial-gradient(circle,#0000 calc(var(--vmin,1vmin)*34),#000 calc(var(--vmin,1vmin)*34.5))}
 #buy[hidden],#cin[hidden],#scope[hidden]{display:none}
-#scope.optic{background:radial-gradient(circle,#ff4d4d 0 2px,#0000 3px),linear-gradient(#7fe3ff,#7fe3ff) 50% calc(50% + calc(var(--vmin,1vmin)*9))/1px calc(var(--vmin,1vmin)*14) no-repeat,linear-gradient(90deg,#000 0 30%,#0000 30% 70%,#000 70%) 50% 50%/calc(var(--vmin,1vmin)*36) 1px no-repeat,radial-gradient(circle,#0000 calc(var(--vmin,1vmin)*37),#7fe3ff calc(var(--vmin,1vmin)*37.3),#000 calc(var(--vmin,1vmin)*38))}
+#scope.optic{background:radial-gradient(circle,#ff4d4d 0 2px,#0000 3px),linear-gradient(#7fe3ff,#7fe3ff) 50% calc(50% + calc(var(--vmin,1vmin)*9))/1px calc(var(--vmin,1vmin)*14) no-repeat,linear-gradient(90deg,#000 0 30%,#0000 30% 70%,#000 70%) 50% 50%/calc(var(--vmin,1vmin)*36) 1px no-repeat,radial-gradient(circle,#0000 calc(var(--vmin,1vmin)*37),#5dff7a calc(var(--vmin,1vmin)*37.3),#000 calc(var(--vmin,1vmin)*38))}
 #range{position:absolute;left:0;right:0;top:calc(50% + calc(var(--vmin,1vmin)*24));text-align:center;font:700 14px sans-serif;color:#7fe3ff;text-shadow:0 1px 3px #000;white-space:pre}
   #feed{position:absolute;right:16px;top:70px;text-align:right;font:700 14px sans-serif}
   #feed div{background:rgba(0,0,0,.6);padding:6px 10px;margin-bottom:4px;border-radius:4px;animation:fade 4s forwards}
@@ -236,8 +236,8 @@
   #tStick.run{border-color:#5ff0c8}#tStick.run i{background:#5ff0c8}
   #rotate{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;background:#10151c;color:#fff;font:700 20px/1.6 sans-serif}
   @media(orientation:portrait){html.mobile #rotate{display:flex}}
-  /* İzleyici modu: yalnızca görüntü ve izlenen oyuncunun adı kalır */
-  body.spectating #hud>:not(#fade,#warp,#spec),body.spectating :is(#timer,#feed,#log,#netStat,#range){visibility:hidden!important}
+  /* İzleyici modu: izlenen oyuncunun HUD'u görünür, yalnızca kendimize ait uyarılar gizlenir */
+  body.spectating :is(#hit,#dir,#tip,#take,#range){visibility:hidden!important}
   body.spectating #touch>:not(#tPause,#tLobby,#tSys),body.spectating #tSys>:not(#tPause,#tLobby){display:none!important}
 </style>
 </head>
@@ -292,7 +292,7 @@
 <!-- Bot maçı -->
 <div id="mBot" class="screen hidden"><div class="box">
   <h2>BOTA KARŞI</h2>
-  <label class="row">Harita <select id="sMap"><option value="arena">Arena</option><option value="kasbah">Kasbah</option><option value="ucurum">Abyss</option></select></label>
+  <label class="row">Harita <select id="sMap"><option value="arena">Arena</option><option value="kasbah">Kasbah</option><option value="ucurum">Nimbus</option></select></label>
   <label class="row">Zorluk
     <select id="sDiff"><option value="easy">Kolay</option><option value="normal">Normal</option><option value="hard">Zor</option></select></label>
   <label class="row">Bot kişiliği <select id="sPers"><option value="random">Rastgele</option><option value="agresif">Agresif</option><option value="savunmaci">Savunmacı</option><option value="taktik">Taktiksel</option></select>
@@ -383,7 +383,7 @@
     <b>Fare / Sol tık</b><span>Bakış / Ateş</span>
     <b>Sağ tık</b><span>Nişan al</span>
     <b>C (basılı)</b><span>Eğilme</span>
-    <b>Halatta Space (basılı)</b><span>Yukarı tırman (Abyss)</span>
+    <b>Halatta Space (basılı)</b><span>Yukarı tırman (Nimbus)</span>
     <b>Koşarken C</b><span>Kayma (Space ile zıplayıp çık)</span>
     <b>Q / Tekerlek</b><span>Silah değiştir</span>
     <b>R</b><span>Şarjör doldur</span>
@@ -453,6 +453,7 @@ const VW=()=>MOBILE?960:window.innerWidth, VH=()=>MOBILE?540:window.innerHeight;
 const WSS_URL = "wss://fps-relay-ygrd.onrender.com";
 
 const $ = id => document.getElementById(id);
+const setText=(el,v)=>{ if(el.textContent!==v) el.textContent=v; }; // aynı metni yeniden yazıp yerleşimi bozmaz
 const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = THREE.MathUtils.clamp;
 const V3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -707,8 +708,8 @@ function buildKasbah(){
     /* ---- Doğma duvarı: dört geçit ---- */
     for(const [x,w] of [[-30,4],[-17,6],[0,12],[17,6],[30,4]]) box(x,s*22,w,4.5,1,matSand);
     for(const x of [-36,-24,-10,10,24,36]) arch(x,s*22,8);
-    // geçit söveleri: A (doğu) turuncu, B (batı) mavi
-    for(const x of [6,14,20,28,32]) for(const k of [-1,1]) accent(k>0?0xff7a3d:0x3db8ff,.14,3.8,1.08,k*x,1.95,s*22);
+    // geçit söveleri: A (doğu) turuncu, B (batı) kum rengi
+    for(const x of [6,14,20,28,32]) for(const k of [-1,1]) accent(k>0?0xff7a3d:0xc9a876,.14,3.8,1.08,k*x,1.95,s*22);
     /* ---- Kapalı göbek ve ara binalar ---- */
     building(0,s*7.75,12,12.5,matSand,5); building(0,s*19.25,12,4.5,matSand,5);
     box(0,s*15.5,12,5,3,matClay,2.9);                // A<->B hızlı rotasyon tüneli
@@ -1018,7 +1019,7 @@ function buildKasbah(){
     } };
 }
 
-/* ===================== ABYSS (boşlukta yüzen tesis) =====================
+/* ===================== NIMBUS (boşlukta yüzen tesis) =====================
    z ekseninde aynalı (adil). Dış duvar yok: platformdan düşen ölür.
    Doğuda A (kule + halat), batıda B (çukur + dış yol), ortada boşlukla ikiye ayrılan orta hat.
    Platform kenarları tam sayı olmalı: yol bulma hücreleri boşluğa taşmasın. */
@@ -1265,7 +1266,7 @@ const MAPS={
       [[10,20,0],[10,4,1],[4,0,0],[-22,4,2],[-24,-14,1]],            // A'dan ışınlanıp B'ye
       [[-24,20,0],[-14,6,1],[-4,0,0],[22,-3,2],[24,-16,1]],          // B'den ışınlanıp A'ya
     ] },
-  ucurum:{ name:'Abyss', build:buildUcurum,
+  ucurum:{ name:'Nimbus', build:buildUcurum,
     win:{cam:[40,17,31],look:[0,0,0],fog:[45,150],tint:'6,16,28',title:['#eafffb','#5ff5e6','#2a93c4'],lose:['#f1e6ff','#b98bff','#6a45b0']}, gates:[-16,0,16], void:true, half:40, layered:true,
     lifts:[{x:22.4,z:0,top:2.6}],
     sites:[['A',17,0],['B',-19,-5]],
@@ -1303,9 +1304,9 @@ const canFire=()=>(phase==='buy'||phase==='fight')&&player.hp>0&&!buyOpen;
 // Mermi çarpma dalgaları: xyz = çarpma noktası, w = çarpma anı
 const RIPPLES=12, ripples=Array.from({length:RIPPLES},()=>new THREE.Vector4(0,0,0,-10));
 const barrierMat=new THREE.ShaderMaterial({
-  uniforms:{time:barrierTime, hits:{value:ripples}}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  uniforms:{time:barrierTime, hits:{value:ripples}, colA:{value:new THREE.Vector3()}, colB:{value:new THREE.Vector3()}, colW:{value:new THREE.Vector3()}}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
   vertexShader:`varying vec3 w; varying vec2 u; void main(){ u=uv; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`,
-  fragmentShader:`uniform float time; uniform vec4 hits[${RIPPLES}]; varying vec3 w; varying vec2 u;
+  fragmentShader:`uniform float time; uniform vec3 colA, colB, colW; uniform vec4 hits[${RIPPLES}]; varying vec3 w; varying vec2 u;
   void main(){
     float a=pow(.5+.5*sin(w.y*5.-time*3.+sin(w.x*1.3+time*1.7)*1.6),6.);
     float b=pow(.5+.5*sin(w.x*2.2+w.y*1.5+time*2.+sin(w.y*2.-time)),8.);
@@ -1321,8 +1322,8 @@ const barrierMat=new THREE.ShaderMaterial({
       wave+=(ring+inner)*fade*1.3+core;
     }
     wave=min(wave,1.);
-    vec3 col=mix(vec3(.05,.4,1.),vec3(.5,.9,1.),max(a,edge));
-    gl_FragColor=vec4(mix(col,vec3(.85,.98,1.),wave), min(1.,.13+a*.2+b*.1+edge*.3+wave*.75));
+    vec3 col=mix(colA,colB,max(a,edge));
+    gl_FragColor=vec4(mix(col,colW,wave), min(1.,.13+a*.2+b*.1+edge*.3+wave*.75));
   }`
 });
 function buildGates(xs){
@@ -1623,6 +1624,9 @@ function loadMap(id){
   for(const m of b.gateMeshes) m.visible=barriersOn;
   scene.add(b.group,...b.gateMeshes);
   renderer.shadowMap.needsUpdate=true; mapBase=null;
+  // engel duvarı rengi: Kasbah'ta kehribar, diğer haritalarda mavi
+  const [ca,cb,cw]=id==='kasbah'?[[.85,.36,.04],[1,.76,.3],[1,.95,.8]]:[[.05,.4,1],[.5,.9,1],[.85,.98,1]];
+  barrierMat.uniforms.colA.value.set(...ca); barrierMat.uniforms.colB.value.set(...cb); barrierMat.uniforms.colW.value.set(...cw);
   const switched=curMap!==null; curMap=id;
   // ilk yüklemede bu nesneler henüz tanımlı değil
   if(switched){ setSky(MAPS[id]); clearHoles(); winShotSize=''; dirty=true; }
@@ -1936,11 +1940,12 @@ function barrierHit(p,d){
   return true;
 }
 function spark(p,color){ if(!settings.sparks) return; const e=sparks.next(.12); e.m.material.color.set(color); e.m.position.copy(p); }
+const aim=V3();
 function updateEffects(dt){
   for(const p of [tracers,sparks]) for(const e of p.list) if(e.m.visible && (e.t-=dt)<=0) e.m.visible=false;
   for(const e of shards) if(e.m.visible){
     if((e.t-=dt)<=0){ e.m.visible=false; continue; }
-    e.v.y-=9*dt; e.m.position.addScaledVector(e.v,dt); e.m.lookAt(e.m.position.clone().add(e.v));
+    e.v.y-=9*dt; e.m.position.addScaledVector(e.v,dt); e.m.lookAt(aim.copy(e.m.position).add(e.v));
     const k=e.t/e.life; e.m.scale.set(k,k,e.len*k);
   }
 }
@@ -2090,11 +2095,11 @@ const KNIFE=weapons.length;
   weapons.push({name:'COMMANDO KNIFE',melee:true,size:1,maxRes:0,rate:.45,dmg:45,pellets:1,spread:0,reload:0,zoom:0,aimSpread:1,move:1.12,sightY:0,muzzleZ:0,model:g,pose,guard});
   pose(0);
 }
-gun({name:'GHOST',side:true,silent:true,sound:'ghost',size:15,maxRes:45,spread:.004,reload:1.5,kick:.045,sightY:.08,muzzleZ:-.5},
+gun({name:'WHISPER',side:true,silent:true,sound:'ghost',size:15,maxRes:45,spread:.004,reload:1.5,kick:.045,sightY:.08,muzzleZ:-.5},
   [[.062,.062,.27,0,.022,-.01,gm],[.056,.036,.23,0,-.022,.005,gm2],[.054,.14,.078,0,-.1,.092,gm2],[.058,.02,.086,0,-.175,.1,gm],[.01,.018,.012,0,.062,-.13,glow],[.012,.018,.016,-.016,.061,.11,gm2],[.012,.018,.016,.016,.061,.11,gm2],[.004,.016,.2,.033,.024,-.01,glow],[.004,.016,.2,-.033,.024,-.01,glow]],
   [[.056,.24,0,.022,-.27,gm2],[.06,.014,0,.022,-.16,gm],[.06,.014,0,.022,-.38,gm]],.092);
-const GHOST=weapons.length-1;
-detail(GHOST,{ty:-.047,tz:.04,port:[.032,.03,.02],pins:[[.031,-.02,.06]]});
+const WHISPER=weapons.length-1;
+detail(WHISPER,{ty:-.047,tz:.04,port:[.032,.03,.02],pins:[[.031,-.02,.06]]});
 for(const [i,b] of [[6,2],[7,4],[8,1],[9,0],[10,5],[11,0],[12,0]]) detail(i,{...DET[b],muzzle:null});
 { const g=weapons[9].model, P=(...a)=>part(g,...a), lens=basic(0x55e0ff);
   cyl(g,.082,.05,0,.135,-.14,gm2); cyl(g,.076,.045,0,.135,.12,gm2); cyl(g,.06,.004,0,.135,-.167,lens);
@@ -2106,7 +2111,7 @@ weapons[5].optic=true;
 const BALANCE={
   'SPARK':   {price:0,   dmg:24, rate:.2,   fall:[12,30,.7]},
   'THORN':   {price:500, dmg:15, rate:.09,  fall:[8,25,.55]},
-  'GHOST':   {price:500, dmg:30, rate:.15,  fall:[20,45,.83]},
+  'WHISPER':   {price:500, dmg:30, rate:.15,  fall:[20,45,.83]},
   'ARBITER': {price:800, dmg:55, rate:.45,  fall:[15,35,.75]},
   'BUZZ':    {price:1200,dmg:14, rate:.065, fall:[8,25,.55]},
   'DOWNPOUR':{price:1800,dmg:17, rate:.075, fall:[10,30,.6]},
@@ -2145,7 +2150,7 @@ const FEEL={
   sniper: {snd:'sniper', up:.32,cap:.18,shake:.24,punch:4,  rec:2.8,anim:1.6,flash:2.2,shell:1.6},
   heavy:  {snd:'heavy',  up:.18,cap:.16,shake:.13,punch:.8, rec:4,  anim:.8, flash:1.5,shell:1.3}
 };
-const CLS={SPARK:'pistol',GHOST:'pistol',ARBITER:'pistol',THORN:'smg',BUZZ:'smg',DOWNPOUR:'smg',HARPOON:'rifle',TEMPEST:'rifle',
+const CLS={SPARK:'pistol',WHISPER:'pistol',ARBITER:'pistol',THORN:'smg',BUZZ:'smg',DOWNPOUR:'smg',HARPOON:'rifle',TEMPEST:'rifle',
   BREACHER:'shotgun',CYCLONE:'shotgun',FALCON:'sniper',PINNACLE:'sniper',SLEDGE:'heavy',DOOMSDAY:'heavy'};
 const feelOf=w=>FEEL[CLS[w.name]]||FEEL.rifle;
 let spr=0, sprV=0, sprK=260, sprC=19, rollDir=1, punch=0, recWait=0, recRate=6, recCur=0, flashSize=1;
@@ -2934,13 +2939,12 @@ function updateDrops(){
   const now=performance.now();
   if(pending&&now>pending.until) pending=null;
   for(const d of drops.values()) if(d.skip&&dropDist(d)>AUTO_R+.3) d.skip=false; // kendi attığını geri almak için önce uzaklaş
-  $('take').textContent='';
-  if(!canHandle()) return;
+  if(!canHandle()){ setText($('take'),''); return; }
   // ana silah yoksa ana silah; hiç silah yoksa tabanca da üzerinden geçince alınır
   if(primary===null&&now>=dropCd) for(const d of drops.values())
-    if((!weapons[d.w].side||sidearm===null)&&!d.skip&&now>=d.at&&dropDist(d)<AUTO_R){ takeDrop(d); return; }
+    if((!weapons[d.w].side||sidearm===null)&&!d.skip&&now>=d.at&&dropDist(d)<AUTO_R){ setText($('take'),''); takeDrop(d); return; }
   const d=nearDrop(TAKE_R);
-  if(d) $('take').textContent='F — '+weapons[d.w].name+' AL';
+  setText($('take'),d?'F — '+weapons[d.w].name+' AL':'');
 }
 // bot için yükseltme mi: ana silah her zaman pahalısıyla, tabanca yalnızca ana silah yokken
 const gunUpgrade=(gear,i)=>{ const w=weapons[i];
@@ -3051,13 +3055,15 @@ function botThrow(){
   if(foe.threw||foe.los||foe.credits<NADES.he.price||settings.diff==='easy'||!lobRange(d)||Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<9) return;
   flying.push({...lobNade(p.x,p.y,p.z,foe.last),bot:true}); foe.threw=true; foe.credits-=NADES.he.price; nadeAlert();
 }
-function drawNadeBar(){
+function drawNadeBar(bag=inv,pick=nadeSel){
   // atılacak bomba: seçili olan, bittiyse eldeki ilk bomba (startNade ile aynı kural)
-  const sel=inv[nadeSel]?nadeSel:Object.keys(NADES).find(k=>inv[k]);
-  for(const el of $('nades').children){
+  const sel=bag[pick]?pick:Object.keys(NADES).find(k=>bag[k]);
+  const bar=$('nades'), key=sel+Object.keys(NADES).map(k=>Math.min(2,bag[k]||0));
+  if(bar._key===key) return; bar._key=key;
+  for(const el of bar.children){
     const k=el.dataset.n;
-    el.classList.toggle('have',inv[k]>0);
-    el.classList.toggle('two',inv[k]>1);
+    el.classList.toggle('have',bag[k]>0);
+    el.classList.toggle('two',bag[k]>1);
     el.classList.toggle('on',k===sel);
     el.title=NADES[k].name;
   }
@@ -3550,6 +3556,8 @@ $('cross').appendChild(document.createElement('b'));
 function drawCross(root,extra){
   const g=+settings.xGap+extra, L=+settings.xLen, T=+settings.xThick, st=settings.xStyle;
   const sh=settings.xOutline?'0 0 0 1px #000':'none';
+  const key=[g.toFixed(1),L,T,st,settings.xColor,sh,settings.xDot].join();
+  if(root._cross===key) return; root._cross=key;
   const put=(el,w,h,x,y,on)=>Object.assign(el.style,{display:on?'block':'none',width:w+'px',height:h+'px',left:x+'px',top:y+'px',background:settings.xColor,boxShadow:sh});
   const [l,r,u,d]=root.querySelectorAll('i'), dot=root.querySelector('b'), lines=st!=='dot';
   put(l,L,T,-g-L,-T/2,lines); put(r,L,T,g,-T/2,lines); put(u,T,L,-T/2,-g-L,st==='cross'); put(d,T,L,-T/2,g,lines);
@@ -3575,7 +3583,7 @@ function updateHUD(dt){
   $('dir').style.transform=`rotate(${player.yaw+Math.PI-dirAngle}rad)`;
   msgT-=dt; $('msg').style.opacity=msgT>0?1:0;
   tipT-=dt;
-  if(tipT<=0) $('tip').textContent=(w.mag<=w.size*.2&&reloadT<=0&&w.res>0)?(MOBILE?'ŞARJÖR DOLDUR':'R — ŞARJÖR DOLDUR'):'';
+  if(tipT<=0) setText($('tip'),(w.mag<=w.size*.2&&reloadT<=0&&w.res>0)?(MOBILE?'ŞARJÖR DOLDUR':'R — ŞARJÖR DOLDUR'):'');
 }
 function tick(dt){
   phaseT-=dt; shakeT=Math.max(0,shakeT-dt); if(deathT>0) deathT+=dt;
@@ -3584,8 +3592,8 @@ function tick(dt){
   if(phase==='buy'){
     barrierTime.value+=dt; updatePlayer(dt);
     const n=Math.ceil(phaseT);
-    $('timer').textContent='SATIN ALMA '+Math.max(0,n)+' sn · '+(cheats.para?'∞':credits)+' kredi';
-    if(buyOpen) $('bTime').textContent='0:'+String(Math.max(0,n)).padStart(2,'0');
+    setText($('timer'),'SATIN ALMA '+Math.max(0,n)+' sn · '+(cheats.para?'∞':credits)+' kredi');
+    if(buyOpen) setText($('bTime'),'0:'+String(Math.max(0,n)).padStart(2,'0'));
     if(n>0&&n<=3&&n!==lastCount){ lastCount=n; sfx.beep(520); }
     if(phaseT<=0){ refillWeapons(); reloadT=0; sfx.stopReload(); phase='fight'; setBarriers(false); setBuy(false); $('timer').textContent=''; banner('SAVAŞ!',.8); sfx.beep(1040); }
   } else if(phase==='fight'){
@@ -3719,6 +3727,7 @@ document.addEventListener('mousemove',e=>{
   if(state!=='play'||(!freeLook&&document.pointerLockElement!==canvas)) return;
   if(Math.abs(dx)>400||Math.abs(dy)>400) return;
   if(buyOpen){ if(locked()) moveCursor(dx,dy); return; }
+  if(player.hp<=0&&deathT>0) return; // ölüm animasyonunda kamera döndürülemez
   const k=.0022*settings.sens*(camera.fov/+settings.fov)*(aiming?+settings.adsSens:1);
   swayX=clamp(swayX-dx*.00012,-.03,.03); swayY=clamp(swayY+dy*.00012,-.03,.03);
   player.yaw-=dx*k; player.pitch=clamp(player.pitch-dy*k,-1.5,1.5);
@@ -3789,12 +3798,13 @@ addEventListener('resize',resize);
 /* nişanlı bomba atışı */
 let holding=false;
 const arcGeo=new THREE.BufferGeometry(), arc=new THREE.Points(arcGeo,new THREE.PointsMaterial({color:0x7ff0d0,size:.14})); arc.frustumCulled=false; scene.add(arc);
+const arcPos=new THREE.BufferAttribute(new Float32Array(256*3),3).setUsage(THREE.DynamicDrawUsage); arcGeo.setAttribute('position',arcPos);
 function updateArc(){
   arc.visible=holding&&state==='play'&&phase==='fight'&&inv[nadeSel]>0;
   if(!arc.visible) return;
-  const p=camera.position.clone(), v=throwVel(), list=[];
-  for(let i=0;i<Math.round(NADES[nadeSel].fuse*30);i++){ stepNade(p,v,1/30); if(i>3&&i%2) list.push(p.clone()); }
-  arcGeo.dispose(); arcGeo.setFromPoints(list);
+  const p=camera.position.clone(), v=throwVel(); let n=0;
+  for(let i=0;i<Math.round(NADES[nadeSel].fuse*30);i++){ stepNade(p,v,1/30); if(i>3&&i%2&&n<256) arcPos.setXYZ(n++,p.x,p.y,p.z); }
+  arcGeo.setDrawRange(0,n); arcPos.needsUpdate=true;
 }
 addEventListener('keyup',e=>{ if(e.code==='KeyE'&&nadeAct) nadeAct.release=true; });
 addEventListener('blur',()=>cancelNade());
@@ -3830,7 +3840,7 @@ renderer.setAnimationLoop(now=>{
   if(settings.fps){
     frames++;
     if(now-fpsT>500){ $('fps').textContent=Math.round(frames*1000/(now-fpsT))+' FPS'; frames=0; fpsT=now; }
-  } else $('fps').textContent='';
+  } else setText($('fps'),'');
 });
 
 loadMap(settings.map);
@@ -4116,7 +4126,8 @@ function onNet(m){
     if(!e||![m.x,m.y,m.z,m.yaw,m.pitch,m.hp].every(Number.isFinite)) return;
     if(!e.live) e.fresh=true;
     Object.assign(e,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,hp:m.hp,armor:+m.ar||0,live:true,
-      w:weapons[m.w]?m.w:0,c:+m.c||0,a:!!m.a,r:clamp(+m.r||0,0,1),n:Number.isFinite(m.n)?m.n:null});
+      w:weapons[m.w]?m.w:0,c:+m.c||0,a:!!m.a,r:clamp(+m.r||0,0,1),n:Number.isFinite(m.n)?m.n:null,
+      res:Number.isFinite(m.res)?m.res:null,nd:Array.isArray(m.nd)?m.nd.map(v=>+v||0):null,ns:NADES[m.ns]?m.ns:null});
     const o=e.bot&&m.eco;
     if(o) e.eco={m:mid,r:o.r|0,credits:+o.credits||0,primary:weapons[o.primary]?o.primary:null,sidearm:weapons[o.sidearm]?o.sidearm:2,armor:+o.armor||0,seq:o.seq|0,nade:o.nade|0};
   }
@@ -4194,7 +4205,8 @@ function spawn(){
   switchWeapon(primary??sidearm); updateCamera(); send(myState('state'));
 }
 const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,hp:player.hp,ar:player.armor,
-  w:cur,c:player.crouch,a:aiming?1:0,r:reloadT>0?1-reloadT/weapons[cur].reload:0,n:weapons[cur].mag});
+  w:cur,c:player.crouch,a:aiming?1:0,r:reloadT>0?1-reloadT/weapons[cur].reload:0,n:weapons[cur].mag,
+  res:weapons[cur].res,nd:[inv.he,inv.smoke,inv.flash],ns:nadeSel});
 // Yeni maçın temiz başlangıcı. Oda, takımlar, ayarlar ve sohbet korunur; gerisi sıfırlanır.
 // Skor, tur ve envanterin asıl değerleri ardından sunucunun buy_phase mesajıyla gelir.
 function resetMatchState(){
@@ -4548,8 +4560,8 @@ tick=function(dt){
     barrierTime.value+=dt;
     phaseT=Math.max(0,(buyEnds-performance.now())/1000); // duraklatılsa da sayaç sunucuyla uyumlu kalır
     const n=Math.ceil(phaseT);
-    $('timer').textContent='SATIN ALMA '+n+' sn · '+credits+' kredi';
-    if(buyOpen) $('bTime').textContent='0:'+String(n).padStart(2,'0');
+    setText($('timer'),'SATIN ALMA '+n+' sn · '+credits+' kredi');
+    if(buyOpen) setText($('bTime'),'0:'+String(n).padStart(2,'0'));
     if(n>0&&n<=3&&n!==lastCount){ lastCount=n; sfx.beep(520); }
   }
   if(!dead) updatePlayer(dt);
@@ -4605,8 +4617,13 @@ function specView(dt){
   $('cross').style.visibility=''; $('cross').style.opacity=specAds>.5?0:settings.xAlpha;
   if(e.hp<specHp) dmgFlash=.7;
   specHp=e.hp;
-  set('hpTxt',String(Math.ceil(e.hp))); set('arm','—'); $('magBar').style.width=(w.melee?100:(e.n??w.size)/w.size*100)+'%'; set('wname',w.name+(e.r>0?' — DOLDURULUYOR':''));
-  set('mag',e.n??'—'); set('res','—'); showAmmo(!w.melee);
+  drawCross($('cross'),settings.xDyn?w.spread*260:0);
+  const armor=(e.bot?botEco(e).armor:e.armor)||0, nd=e.nd||[0,0,0];
+  set('hpTxt',Math.ceil(e.hp)); set('arm',Math.ceil(armor));
+  $('magBar').style.width=(w.melee?100:(e.n??w.size)/w.size*100)+'%';
+  set('wname',(w.melee?3:w.side?2:1)+' · '+w.name+(e.r>0?' — DOLDURULUYOR':''));
+  set('mag',e.n??'—'); set('res',e.bot?'∞':e.res??'—'); showAmmo(!w.melee); // botların yedek mermisi sınırsız
+  drawNadeBar({he:nd[0],smoke:nd[1],flash:nd[2]},e.ns);
   $('hpBar').style.width=Math.min(100,e.hp/cfg.hp*100)+'%';
 }
 const botShoot=shoot;
@@ -4714,7 +4731,7 @@ function drawMap(){
     mc.restore();
   };
   if(online) for(const e of ents.values())
-    if(e.id!==myId&&e.team===me().team&&e.live&&e.g) dot(e.g.position.x,e.g.position.z,e.g.rotation.y-Math.PI,'#4fe0bb',e.hp>0);
+    if(e.id!==myId&&e.team===me().team&&e.live&&e.g) dot(e.g.position.x,e.g.position.z,e.g.rotation.y-Math.PI,spec===e?'#ffffff':'#4fe0bb',e.hp>0);
   dot(player.pos.x,player.pos.z,player.yaw,'#ffe066',player.hp>0);
   mc.setTransform(1,0,0,1,0,0); mc.font='bold 34px sans-serif'; mc.textAlign='center'; mc.textBaseline='middle'; mc.fillStyle='#ffc766';
   for(const [t,x,z] of MAPS[curMap].sites||[]) mc.fillText(t,flip?MS-px(x):px(x),flip?MS-px(z):px(z));
@@ -4733,9 +4750,10 @@ function renderBoard(){
 }
 
 const baseHUD=updateHUD;
+let mapAt=0;
 updateHUD=function(dt){
   baseHUD(dt);
-  drawMap();
+  const t=performance.now(); if(t-mapAt>=32){ mapAt=t; drawMap(); } // radar 30 Hz yeter
   if(tabHeld) renderBoard();
   const buy=phase==='buy', end=phase==='over'&&roundResult!==null;
   $('phase').hidden=!(buy||end);
@@ -4789,6 +4807,7 @@ if(MOBILE){
     if(state!=='play') return;
     const k=.0055*settings.sens*(camera.fov/+settings.fov)*(aiming?+settings.adsSens:1);
     swayX=clamp(swayX-dx*.0003,-.03,.03); swayY=clamp(swayY+dy*.0003,-.03,.03);
+    if(player.hp<=0&&deathT>0) return;
     player.yaw-=dx*k; player.pitch=clamp(player.pitch-dy*k,-1.5,1.5);
   }
   function move(dx,dy){
