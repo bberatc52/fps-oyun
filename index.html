@@ -2662,7 +2662,7 @@ function foeLoot(speed,dt){
     const swap=old===null?null:{w:old,mag:foeGun()===weapons[old]?foe.ammo:weapons[old].size,res:weapons[old].maxRes,...groundSpot(p.x,p.y,p.z,foe.g.rotation.y+Math.PI,.8)};
     removeDrop(d.id); foe[slot]=d.w;
     foe.ammo=clamp(d.mag,0,w.size); foe.reloadT=foe.ammo?0:w.reload; foe.burst=0;
-    if(swap) placeDrop(swap);
+    if(swap) placeDrop(swap,handsAt(p.x,p.y,p.z,foe.g.rotation.y+Math.PI));
   }
   foe.path=[]; foe.news=true;
   return true;
@@ -3211,17 +3211,34 @@ function groundSpot(x,y,z,yaw,dist){
   }
   return at;
 }
-function addDrop(d,mine){
+// atılan silah karakterin üzerinden yay çizip yere düşer; d.x/y/z her zaman varış noktasıdır
+const THROW_MS=550;
+const handsAt=(x,y,z,yaw)=>({x:x-Math.sin(yaw)*.3,y:y+1.3,z:z-Math.cos(yaw)*.3,yaw});
+const myHands=()=>handsAt(player.pos.x,player.pos.y,player.pos.z,player.yaw);
+function handsOf(id){
+  if(id===myId) return myHands();
+  const e=ents.get(id);
+  return e&&[e.x,e.y,e.z,e.yaw].every(Number.isFinite)?handsAt(e.x,e.y,e.z,e.yaw):null;
+}
+function flyDrop(d,now){
+  const f=d.from, k=Math.min(1,(now-f.t0)/THROW_MS), left=1-k;
+  d.m.position.set(f.x+(d.x-f.x)*k, f.y+(d.y+.08-f.y)*k+1.4*k*left, f.z+(d.z-f.z)*k);
+  d.m.rotation.set(0,f.yaw+(d.id*2.4-f.yaw)*k,Math.PI/2*k);
+  if(k===1) d.from=null;
+}
+function addDrop(d,mine,from){
   const w=weapons[d.w];
   if(drops.has(d.id)||!w||w.melee||![d.x,d.y,d.z].every(Number.isFinite)) return;
   const m=w.model.clone();
   for(const c of [...m.children]) if(c.isGroup||c.material===glove) m.remove(c); // eller yerde görünmesin
   m.position.set(d.x,d.y+.08,d.z); m.rotation.set(0,d.id*2.4,Math.PI/2); m.visible=true; scene.add(m);
-  drops.set(d.id,{...d,m,at:performance.now()+500,skip:!!mine});
+  const now=performance.now(), o={...d,m,at:now+(from?THROW_MS+100:500),skip:!!mine,from:from?{...from,t0:now}:null};
+  drops.set(d.id,o);
+  if(o.from) flyDrop(o,now);
 }
 function removeDrop(id){ const d=drops.get(id); if(d){ scene.remove(d.m); drops.delete(id); } }
 function clearDrops(){ for(const id of [...drops.keys()]) removeDrop(id); pending=null; gotSeq=0; }
-function placeDrop(g){ if(netOn()) gunSend({t:'drop',gun:g}); else addDrop({...g,id:++dropSeq},true); }
+function placeDrop(g,from){ if(netOn()) gunSend({t:'drop',gun:g}); else addDrop({...g,id:++dropSeq},true,from); }
 const canHandle=()=>state==='play'&&player.hp>0&&!buyOpen&&!nadeAct&&!pending&&!netLocked();
 // elle değiştirilen silah satılıp para iadesi alınamaz
 function setSlot(side,i){ if(side) sidearm=i; else primary=i; if(shopStart) shopStart[side?'sidearm':'primary']=i; }
@@ -3231,7 +3248,7 @@ function dropCurrent(){
   const p=player.pos, g=gunData(i,groundSpot(p.x,p.y,p.z,player.yaw,1.8));
   dropCd=now+350;
   if(netOn()){ pending={until:now+2000}; gunSend({t:'drop',gun:g}); return; } // envanter sunucu onayıyla değişir
-  releaseGun(i); placeDrop(g);
+  releaseGun(i); placeDrop(g,myHands());
 }
 function releaseGun(i){
   const w=weapons[i];
@@ -3249,7 +3266,7 @@ function takeDrop(d){
   const swap=old===null?null:gunData(old,groundSpot(p.x,p.y,p.z,player.yaw,.8));
   dropCd=performance.now()+350;
   if(netOn()){ pending={until:performance.now()+2000}; gunSend({t:'pickup',drop:d.id,swap,side:!!weapons[d.w].side}); return; } // envanter sunucu onayıyla değişir
-  removeDrop(d.id); applyPick(d); if(swap) placeDrop(swap);
+  removeDrop(d.id); applyPick(d); if(swap) placeDrop(swap,myHands());
 }
 const dropDist=d=>Math.abs(d.y-player.pos.y)>1.4?Infinity:Math.hypot(d.x-player.pos.x,d.z-player.pos.z);
 function nearDrop(r){
@@ -3264,6 +3281,7 @@ function takeNearest(){ const d=performance.now()>=dropCd&&canHandle()&&nearDrop
 function updateDrops(){
   const now=performance.now();
   if(pending&&now>pending.until) pending=null;
+  for(const d of drops.values()) if(d.from) flyDrop(d,now);
   for(const d of drops.values()) if(d.skip&&dropDist(d)>AUTO_R+.3) d.skip=false; // kendi attığını geri almak için önce uzaklaş
   if(!canHandle()){ setText($('take'),''); return; }
   // ana silah yoksa ana silah; hiç silah yoksa tabanca da üzerinden geçince alınır
@@ -4240,7 +4258,7 @@ let buyEnds=0, lastBy=0, mid=0, result=null; // mid: güncel maç kimliği, resu
 const localCanDamage=canDamage;
 canDamage=()=>localCanDamage()&&(!online||netPhase==='live');
 let isPublic=true, createPublic=true, listSock=null;
-let wantedMap=null;
+let wantedMap=null, sentCfg=null; // sunucudan henüz onayı gelmemiş ayarlar
 let cfg={map:'arena',mode:1,limit:5,money:800,buyTime:15,hp:100,ff:false,barrier:true,bots:false,diff:'normal'};
 const ents=new Map(); // id -> oyuncu veya bot (kendimiz dahil)
 const me=()=>ents.get(myId), isHost=()=>myId===hostId;
@@ -4328,7 +4346,7 @@ function renderResult(){
     <table style="width:100%;text-align:center"><tr><th>Oyuncu</th><th>K</th><th>D</th><th>A</th><th>HS</th></tr>${rows}</table>`;
 }
 document.querySelectorAll('#roomSet [data-k]').forEach(el=>el.onchange=()=>{
-  const s={...cfg}; s[el.dataset.k]=el.type==='checkbox'?el.checked:['diff','map'].includes(el.dataset.k)?el.value:+el.value; send({t:'settings',settings:s});
+  const s={...(sentCfg||cfg)}; s[el.dataset.k]=el.type==='checkbox'?el.checked:['diff','map'].includes(el.dataset.k)?el.value:+el.value; sentCfg=s; send({t:'settings',settings:s});
 });
 function closeOverlay(){ hideWin(); show(null); lock(); }
 netOverlay=action=>{
@@ -4479,12 +4497,12 @@ function onNet(m){
   if(m.t==='picked') onBotPicked(m);
   if(m.t==='pickup_fail'&&m.id){ ents.get(m.id)?.loot?.skip.add(m.drop); return; }
   if(m.t==='error'){ leaveRoom(); netStatus(m.text); }
-  else if(m.t==='notice'){ netStatus(m.text); if(result) renderLobby(); }
+  else if(m.t==='notice'){ sentCfg=null; netStatus(m.text); if(result) renderLobby(); }
   else if(m.t==='joined') myId=m.id;
   else if(m.t==='lobby'){
     const first=!code||$('mLobby').classList.contains('hidden')&&!$('mNet').classList.contains('hidden');
     const nextMatch=m.playing&&!m.over&&m.mid!==mid;
-    code=m.code; mid=m.mid; if(!m.over) result=null; hostId=m.host; cfg={map:'arena',...m.settings}; loadMap(cfg.map); playing=m.playing; isPublic=m.public!==false; syncPlayers(m.players);
+    code=m.code; mid=m.mid; if(!m.over) result=null; hostId=m.host; cfg={map:'arena',...m.settings}; sentCfg=null; loadMap(cfg.map); playing=m.playing; isPublic=m.public!==false; syncPlayers(m.players);
     netStatus(''); if(first) show('mLobby');
     if(wantedMap&&wantedMap!==cfg.map) netStatus('Sunucu bu haritayı desteklemiyor (server.js güncellenmeli). Oda '+mapName(cfg.map)+' ile açıldı.');
     wantedMap=null;
@@ -4516,7 +4534,7 @@ function onNet(m){
   }
   else if(!online) return;
   else if(m.t==='dropped'){
-    addDrop(m.d,m.by===myId);
+    addDrop(m.d,m.by===myId,handsOf(m.by));
     if(m.by===myId&&!dead){ pending=null; releaseGun(m.d.w); } // hayattayken gelen: G ile bırakma onayı
   }
   else if(m.t==='drop_fail') pending=null;
@@ -4526,7 +4544,7 @@ function onNet(m){
   }
   else if(m.t==='pickup_fail') pending=null;
   else if(m.t==='picked'){
-    removeDrop(m.d.id); if(m.swap) addDrop(m.swap,m.by===myId);
+    removeDrop(m.d.id); if(m.swap) addDrop(m.swap,m.by===myId,handsOf(m.by));
     if(m.by===myId){ pending=null; gotSeq=m.seq; if(!dead) applyPick(m.d); }
   }
   else if(m.t==='nade'){
