@@ -176,6 +176,15 @@
   #mWin #winNext:focus-visible{outline:2px solid #fff;outline-offset:5px}
   #mWin #winNext:active{box-shadow:none;background:#c99f47}
   @media(max-height:560px){#winHead{top:2vh}#winSub{margin-top:4px}#winFoot{bottom:8px;gap:8px}#winMvp header{padding:3px 10px}#winMvp b{font-size:18px}#winMvp dl div{flex-direction:row-reverse;justify-content:center;align-items:baseline;gap:5px;padding:3px}#winMvp dd{font-size:15px}#mWin #winNext{padding:8px 24px}}
+  #winVeil{position:absolute;inset:0;background:#000;pointer-events:none;animation:winVeil .7s ease-out both}
+  #winTitle{animation:winSlam .7s .25s cubic-bezier(.2,1.5,.4,1) both}
+  #winSub{animation:winFade .6s .8s both}
+  #winTags{animation:winFade .5s 1.5s both}
+  #winMvp{animation:winUp .55s 1.3s cubic-bezier(.2,.9,.3,1) both}
+  #mWin #winNext{animation:winUp .55s 1.6s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes winVeil{to{opacity:0}} @keyframes winFade{from{opacity:0}}
+  @keyframes winSlam{from{opacity:0;transform:scale(2.2)}} @keyframes winUp{from{opacity:0;transform:translateY(60px)}}
+  @media(prefers-reduced-motion:reduce){#mWin *{animation:none!important}#winVeil{display:none}}
   body.winning :is(#hud,#timer,#chat,#board,#scope,#fade){visibility:hidden}
   /* herhangi bir menü (lobi, duraklatma, ayarlar, sonuç) açıkken oyun içi göstergeler gizlenir */
   body:has(.screen:not(.hidden)) :is(#hud,#timer,#board,#scope,#fade){visibility:hidden}
@@ -341,6 +350,11 @@
     <select id="sCap"><option value="30">30</option><option value="60">60</option><option value="0">Sınırsız</option></select>
   </label>
   <label class="row">Gölgeler <input type="checkbox" id="sShadow"></label>
+    <label class="row">Prosedürel gürültü <input type="range" id="sNoise" min="0" max="1.5" step="0.1"></label>
+    <label class="row">Normal haritalama <input type="range" id="sNormal" min="0" max="1.5" step="0.1"></label>
+    <label class="row">Ortam örtülmesi <input type="range" id="sAO" min="0" max="1.5" step="0.1"></label>
+    <label class="row">Yüzey altı saçılımı <input type="range" id="sSSS" min="0" max="1.5" step="0.1"></label>
+    <label class="row">Işık yayan parlama <input type="range" id="sBloom" min="0" max="1.5" step="0.1"></label>
   <label class="row">FPS göster <input type="checkbox" id="sFps"></label>
     <label class="row">Parlaklık <input type="range" id="sBright" min="0.6" max="1.5" step="0.05"></label>
     <label class="row">Gölge kalitesi
@@ -416,6 +430,7 @@
 </div></div>
 
 <div id="mWin" class="screen hidden">
+  <div id="winVeil"></div>
   <div id="winHead"><h1 id="winTitle"></h1><p id="winSub"></p></div>
   <div id="winTags"></div>
   <div id="winFoot">
@@ -431,6 +446,62 @@
   <button class="toMenu">ANA MENÜ</button>
 </div></div>
 
+<script>
+/* İlk girişte (yalnızca bilgisayarda) donanım hızlandırma kapalıysa uyar */
+(()=>{
+  const q=new URLSearchParams(location.search), KEY='yikinti1v1_gpu';
+  const m=q.get('mobile'), ua=navigator.userAgent;
+  const mobile=m!==null?m!=='0':/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches);
+  if(mobile) return;
+  const test=q.get('gpu')==='0';                 // ?gpu=0 ekranı denemek için zorla gösterir
+  try{ if(!test&&localStorage.getItem(KEY)) return; }catch(e){}
+  const remember=()=>{ try{ localStorage.setItem(KEY,'1'); }catch(e){} };
+  const accelerated=()=>{
+    try{
+      const c=document.createElement('canvas'), o={failIfMajorPerformanceCaveat:true};
+      const gl=c.getContext('webgl2',o)||c.getContext('webgl',o);
+      if(!gl) return false;
+      const x=gl.getExtension('WEBGL_debug_renderer_info');
+      const name=String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    }catch(e){ return false; }
+  };
+  if(!test&&accelerated()){ remember(); return; }
+
+  // tarayıcıya göre ayar adresi
+  const url=/Edg\//.test(ua)?'edge://settings/system':/OPR\//.test(ua)?'opera://settings/system':navigator.brave?'brave://settings/system':
+    /Firefox\//.test(ua)?'about:preferences':/Chrome\//.test(ua)?'chrome://settings/system':'';
+  const el=document.createElement('div');
+  el.className='screen'; el.id='gpuWarn'; el.style.cssText='z-index:20;background:rgba(8,12,22,.5)';
+  const css=document.createElement('style'); css.textContent='.screen:not(#gpuWarn){visibility:hidden}'; document.head.append(css);
+  el.innerHTML=`<div class="box" role="alertdialog" aria-labelledby="gpuT">
+    <h2 id="gpuT" style="color:#ff9b3d">GRAFİK HIZLANDIRMA KAPALI</h2>
+    <p><b>FPS değeri beklenenden düşük olabilir.</b> Devam etmeden önce açmanızı şiddetle öneririz.</p>
+    <p class="note">${url?`Aşağıdaki butonla adresi kopyalayın, adres çubuğuna yapıştırıp Enter'a basın. “Grafik / donanım hızlandırma” seçeneğini açıp tarayıcıyı yeniden başlatın.`:'Tarayıcınızın ayarlarından donanım hızlandırmayı açıp tarayıcıyı yeniden başlatın.'}</p>
+    <button type="button" class="main" id="gpuCopy">AYAR ADRESİNİ KOPYALA</button>
+    <p class="note" id="gpuInfo" aria-live="polite" style="user-select:text"></p>
+    <button type="button" id="gpuSkip">AÇMADAN DEVAM ET</button></div>`;
+  document.body.append(el);
+  const copy=el.querySelector('#gpuCopy'), skip=el.querySelector('#gpuSkip'), info=el.querySelector('#gpuInfo');
+  if(!url) copy.remove();
+  // https'de modern pano; http veya dosyadan açılışta eski yöntem
+  const oldCopy=()=>{ const t=document.createElement('textarea'); t.value=url; document.body.append(t); t.select();
+    let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} t.remove(); return ok; };
+  copy.onclick=async()=>{
+    let ok=false;
+    if(window.isSecureContext&&navigator.clipboard) try{ await navigator.clipboard.writeText(url); ok=true; }catch(e){}
+    if(!ok) ok=oldCopy();
+    info.textContent=ok?'Kopyalandı: '+url:'Kopyalanamadı, elle yazın: '+url;
+  };
+  let sure=false;
+  skip.onclick=e=>{
+    if(!sure){ sure=true; skip.textContent='EMİN MİSİNİZ?'; return; }
+    if(e.detail>1) return;                       // çift tıklama onay sayılmaz
+    remember(); el.remove(); css.remove();
+  };
+})();
+</script>
 <script>
   setTimeout(()=>{ if(!window.__ready) document.getElementById('loadErr').textContent='Oyun başlatılamadı. İnternet bağlantınızı ve tarayıcınızın WebGL desteğini kontrol edip sayfayı yenileyin.'; },10000);
 </script>
@@ -466,11 +537,15 @@ let layered = false;                            // katlı harita: yüksekteki pa
 /* ===================== AYARLAR ===================== */
 const settings = {map:'arena', diff:'normal', pers:'random', limit:'5', sens:1, vol:.6, music:.5, amb:.6, fov:75,  res:'0.65', cap:'0', shadow:true, fps:true,
   bright:1, contrast:1, sat:1, shadowQ:'2048', fog:'near', muzzle:true, tracer:true, sparks:true, shells:true, flash:1, hitmark:true, bob:1, breath:1, adsSens:1, money:'800', buyTime:'15', myHp:'100', foeHp:'100',
+  noise:.6, normal:1, ao:1, sss:1, bloom:.5,
   xColor:'#eafcff', xStyle:'cross', xLen:8, xThick:2, xGap:4, xAlpha:1, xOutline:true, xDot:false, xDyn:true};
 try{ Object.assign(settings, JSON.parse(localStorage.getItem('yikinti1v1')||'{}')); }catch(e){}
 if(!['arena','kasbah','ucurum'].includes(settings.map)) settings.map='arena';
 // yeni varsayılan grafik ayarları eski kayıtlara bir kez uygulanır
 if(!settings.v5) Object.assign(settings,{fov:75,res:'0.65',cap:'0',shadow:true,fps:true,bright:1,shadowQ:'2048',fog:'near',contrast:1,sat:1,muzzle:true,tracer:true,sparks:true,shells:true,v5:1});
+// efekt varsayılanları (1,0) eski kayıtlara bir kez uygulanır
+if(!settings.fx1) Object.assign(settings,{noise:1,normal:1,ao:1,sss:1,bloom:1,fx1:1});
+if(!settings.fx2) Object.assign(settings,{noise:.6,bloom:.5,fx2:1});
 const saveSettings = () => { try{ localStorage.setItem('yikinti1v1', JSON.stringify(settings)); }catch(e){} };
 
 /* ===================== RENDERER / SAHNE ===================== */
@@ -512,6 +587,23 @@ const RIM_CONFIGS={
 };
 
 /* ===================== HARİTA ===================== */
+/* ---- Grafik efektleri: ortak uniform'lar ve yüzey altı saçılımı (yaklaşık) ---- */
+const fxU={fx_noise:{value:0},fx_normal:{value:0},fx_ao:{value:1},fx_sss:{value:0}};
+// güneş ışığının yüzeyi sarıp arkadan sızmasını taklit eder
+function addSSS(sh,weight){
+  Object.assign(sh.uniforms,fxU);
+  sh.fragmentShader='uniform float fx_sss;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',
+    `#if NUM_DIR_LIGHTS > 0
+    { vec3 L=directionalLights[0].direction;
+      float nl=dot(normal,L), wrap=saturate((nl+0.6)/1.6)-saturate(nl)*0.625;
+      float back=pow(saturate(dot(normalize(vViewPosition),-normalize(L+normal*0.35))),3.0);
+      outgoingLight+=diffuseColor.rgb*vec3(1.0,0.42,0.25)*directionalLights[0].color*(wrap*0.6+back)*fx_sss*${weight.toFixed(2)}*RECIPROCAL_PI; }
+    #endif
+    #include <opaque_fragment>`);
+}
+// karakter ve silah malzemeleri
+for(const M of [THREE.MeshLambertMaterial,THREE.MeshPhongMaterial,THREE.MeshStandardMaterial])
+  M.prototype.onBeforeCompile=sh=>addSSS(sh,.45);
 const lam = o => new THREE.MeshLambertMaterial(o);
 /* ---- Prosedürel yüzeyler: doku ve malzeme bir kez üretilir, önbellekten paylaşılır ---- */
 const TEX=256, texCache=new Map(), matCache=new Map();
@@ -1622,12 +1714,32 @@ function addAO(mat){
   mat.userData.ao=true;
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{aoTex,aoSize});
+    addSSS(sh,.12);
     sh.vertexShader='varying vec3 vAoP; varying float vAoN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz; vAoN=normalize(mat3(modelMatrix)*objectNormal).y;');
-    sh.fragmentShader='uniform sampler2D aoTex; uniform float aoSize; varying vec3 vAoP; varying float vAoN;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',
+    sh.fragmentShader=`uniform sampler2D aoTex; uniform float aoSize,fx_noise,fx_normal,fx_ao; varying vec3 vAoP; varying float vAoN;
+float fxHash(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float fxVal(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(fxHash(i),fxHash(i+vec3(1,0,0)),f.x),mix(fxHash(i+vec3(0,1,0)),fxHash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(fxHash(i+vec3(0,0,1)),fxHash(i+vec3(1,0,1)),f.x),mix(fxHash(i+vec3(0,1,1)),fxHash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+`+sh.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+      { float nFine=1.0-smoothstep(12.0,35.0,length(vViewPosition));   // uzakta titreşmesin
+        float n=(fxVal(vAoP*0.7)-0.5)*0.4+(fxVal(vAoP*4.0)-0.5)*0.22*nFine;
+        diffuseColor.rgb*=1.0+n*fx_noise; }`).replace('#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      #ifdef USE_MAP
+      { // yükseklik dokunun parlaklığından çıkarılır, normal buna göre eğilir
+        vec3 W=vec3(0.2126,0.7152,0.0722);
+        float h0=dot(texture2D(map,vMapUv).rgb,W);
+        vec2 dH=vec2(dot(texture2D(map,vMapUv+dFdx(vMapUv)).rgb,W)-h0, dot(texture2D(map,vMapUv+dFdy(vMapUv)).rgb,W)-h0)*fx_normal*0.07;
+        vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx);
+        float det=dot(sx,r1)*faceDirection;
+        normal=normalize(abs(det)*normal-sign(det)*(dH.x*r1+dH.y*r2)); }
+      #endif`).replace('#include <opaque_fragment>',
       `float aoSide=1.0-smoothstep(0.3,0.7,abs(vAoN));
-      outgoingLight*=mix(1.0,mix(0.48,1.04,smoothstep(0.0,2.4,vAoP.y)),aoSide);
-      if(vAoN>0.7&&vAoP.y<0.15&&vAoP.y>-0.5) outgoingLight*=texture2D(aoTex,vAoP.xz/aoSize+0.5).r;
+      outgoingLight*=mix(1.0,mix(0.48,1.04,smoothstep(0.0,2.4,vAoP.y)),aoSide*fx_ao);
+      if(vAoN>0.7&&vAoP.y<0.15&&vAoP.y>-0.5) outgoingLight*=max(mix(1.0,texture2D(aoTex,vAoP.xz/aoSize+0.5).r,fx_ao),0.0);
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey=()=>'ao';
@@ -2688,6 +2800,8 @@ function endMatch(){
 /* ===================== MAÇ SONU KAZANMA EKRANI ===================== */
 const WIN_MS=8000;
 let win=null; // açıkken: {actors, done, timer, t}
+const WIN_DELAY_MS=1800; // son öldürmeden sonra kazanma ekranına kadar bekleme
+let winDelay=0;
 const winScene=new THREE.Scene(), winCam=new THREE.PerspectiveCamera(35,1,.1,100);
 // sinematik sahne: degrade arka plan, spot ışığı, kenar (rim) ışığı, sis ve metal podyum
 function winTex(w,h,draw){
@@ -2750,6 +2864,15 @@ const winPodium=new THREE.Group(); winPodium.position.z=.7; winScene.add(winPodi
   add(new THREE.CylinderGeometry(.76,.84,.17,64),body,.165);
   for(const [r,t,y] of [[.76,.014,.25],[.55,.006,.251],[.92,.008,.08]]) add(new THREE.TorusGeometry(r,t,8,96),gold,y).rotation.x=Math.PI/2;
 }
+// konfeti: zaferde altın, yenilgide seyrek kor
+const winBits=new THREE.InstancedMesh(new THREE.PlaneGeometry(.05,.08),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),160);
+winBits.frustumCulled=false; winScene.add(winBits);
+const winBit=Array.from({length:160},()=>({x:rand(-5,5),y:rand(0,6),z:rand(-2.5,2.2),v:rand(.35,1),ph:rand(0,6)})), winDummy=new THREE.Object3D();
+function tintBits(lose){
+  const colors=lose?[0xf0805c,0xb8443a,0x6b3b34]:[0xffe7a8,0xe2b658,0x5ff0c8,0xffffff], c=new THREE.Color();
+  winBit.forEach((b,i)=>winBits.setColorAt(i,c.setHex(colors[i%colors.length])));
+  winBits.instanceColor.needsUpdate=true; winBits.count=lose?60:160;
+}
 const winMat={1:lam({color:TEAM_COL[1]}),2:lam({color:TEAM_COL[2]})};
 function winModel(team){
   const g=foe.g.clone(true);
@@ -2787,12 +2910,14 @@ function showWin({title,sub,players,mvpId},done){
     const cell=el('div','',stats); el('dt',label,cell); el('dd',n,cell);
   }
   $('winMvp').replaceChildren(head,stats);
+  tintBits(title==='YENİLGİ'); winBits.visible=!calm.matches;
   shootMap();
   win={actors,done,t:0,timer:setTimeout(finishWin,WIN_MS)};
   document.body.classList.add('winning'); show('mWin');
 }
 // Ekranı devam adımı çalıştırmadan kapatır (yeni maç, odadan çıkış, menü)
 function hideWin(){
+  clearTimeout(winDelay); winDelay=0;
   if(!win) return;
   clearTimeout(win.timer);
   for(const a of win.actors) winScene.remove(a.g);
@@ -2828,12 +2953,24 @@ function renderWin(dt){
   win.t+=dt;
   if(winShotSize!==VW()+'x'+VH()) shootMap(); // pencere boyutu değişince yeniden çek
   const t=calm.matches?0:win.t, {dist,shift}=frameWin(camera.aspect);
-  // açılışta hafif geriden yaklaşma
-  const intro=calm.matches?0:(1-Math.min(1,win.t/1.4))**3*1.6;
+  // açılış: yandan ve uzaktan süzülerek öne döner, sonra yavaşça salınır
+  const left=calm.matches?0:(1-Math.min(1,win.t/2.4))**3;
+  const angle=left*.75+Math.sin(t*.35)*.07, d=dist+left*3.5;
   winCam.setViewOffset(VW(),VH(),0,shift,VW(),VH());
-  winCam.position.set(0,2.2,dist+intro); winCam.lookAt(0,1.1,0); winCam.updateMatrixWorld();
+  winCam.position.set(Math.sin(angle)*d,2.2+left*1.4+Math.sin(t*.5)*.05,Math.cos(angle)*d); winCam.lookAt(0,1.1,0); winCam.updateMatrixWorld();
+  // arka plan fotoğrafı da yavaşça yaklaşıp kayar
+  const bg=winScene.background, zoom=calm.matches?1:1.12+Math.sin(t*.16)*.05;
+  bg.repeat.set(1/zoom,1/zoom); bg.offset.set((1-1/zoom)*(.5+Math.sin(t*.21)*.45),(1-1/zoom)/2);
+  winBit.forEach((b,i)=>{
+    winDummy.position.set(b.x+Math.sin(t*1.3+b.ph)*.25, 6-((6-b.y+t*b.v)%6), b.z);
+    winDummy.rotation.set(t*2.2*b.v+b.ph,t*1.6+b.ph,b.ph); winDummy.updateMatrix(); winBits.setMatrixAt(i,winDummy.matrix);
+  });
+  winBits.instanceMatrix.needsUpdate=true;
   for(const f of winFog) f.s.position.x=f.x+Math.sin(t*.18+f.x)*.45;
-  for(const a of win.actors){
+  for(const [i,a] of win.actors.entries()){
+    // oyuncular sırayla podyuma iner (önce MVP), yere değince hafifçe yaylanır
+    const since=calm.matches?9:win.t-.35-i*.14, fall=clamp(since/.5,0,1), hit=clamp((since-.5)/.3,0,1);
+    a.g.visible=since>0; a.g.position.y=a.y+(1-fall*fall)*3.5; a.g.scale.y=1-Math.sin(hit*Math.PI)*.09;
     const breath=Math.sin(t*1.7+a.ph);
     a.upper.position.y=breath*.012; a.upper.rotation.x=breath*.006;
     a.g.rotation.y=a.yaw+Math.sin(t*.45+a.ph)*.045;
@@ -3813,6 +3950,8 @@ function applySettings(){
   renderer.setPixelRatio(Math.min(+settings.res, devicePixelRatio||1));
   if(sun.castShadow!==settings.shadow){ sun.castShadow=settings.shadow; renderer.shadowMap.needsUpdate=true; }
   camera.fov=+settings.fov;
+  for(const k of ['noise','normal','ao','sss']) fxU['fx_'+k].value=+settings[k];
+  dirty=true;
   if(master) master.gain.value=+settings.vol;
   const fil=[['brightness',settings.bright],['contrast',settings.contrast],['saturate',settings.sat]].filter(x=>+x[1]!==1).map(([n,v])=>n+'('+v+')').join(' ');
   renderer.domElement.style.filter=fil;
@@ -3832,7 +3971,7 @@ const MATCH_OPTS={limit:[1,3,5,10,13,16],money:[800,3000,9000],buyTime:[5,10,15,
 for(const [id,key,unit=''] of [['sLimit','limit'],['sMoney','money'],['sBuyT','buyTime',' sn'],['sMyHp','hp'],['sFoeHp','hp']])
   $(id).innerHTML=MATCH_OPTS[key].map(v=>`<option value="${v}">${v}${unit}</option>`).join('');
 
-for(const [id,key] of [['sMap','map'],['sDiff','diff'],['sPers','pers'],['sLimit','limit'],['sSens','sens'],['sVol','vol'],['sMus','music'],['sAmb','amb'],['sFov','fov'],['sRes','res'],['sCap','cap'],['sShadow','shadow'],['sFps','fps'],['sAds','adsSens'],['sBright','bright'],['sFlash','flash'],['sBob','bob'],['sBreath','breath'],['sHit','hitmark'],['sMoney','money'],['sBuyT','buyTime'],['sMyHp','myHp'],['sFoeHp','foeHp'],
+for(const [id,key] of [['sMap','map'],['sDiff','diff'],['sPers','pers'],['sLimit','limit'],['sSens','sens'],['sVol','vol'],['sMus','music'],['sAmb','amb'],['sFov','fov'],['sRes','res'],['sCap','cap'],['sShadow','shadow'],['sNoise','noise'],['sNormal','normal'],['sAO','ao'],['sSSS','sss'],['sBloom','bloom'],['sFps','fps'],['sAds','adsSens'],['sBright','bright'],['sFlash','flash'],['sBob','bob'],['sBreath','breath'],['sHit','hitmark'],['sMoney','money'],['sBuyT','buyTime'],['sMyHp','myHp'],['sFoeHp','foeHp'],
   ['sShadowQ','shadowQ'],['sFog','fog'],['sContrast','contrast'],['sSat','sat'],['sMuzzle','muzzle'],['sTracer','tracer'],['sSpark','sparks'],['sShell','shells'],
   ['sXStyle','xStyle'],['sXColor','xColor'],['sXLen','xLen'],['sXThick','xThick'],['sXGap','xGap'],['sXAlpha','xAlpha'],['sXOut','xOutline'],['sXDot','xDot'],['sXDyn','xDyn']]){
   const el=$(id), check=el.type==='checkbox';
@@ -3993,6 +4132,38 @@ addEventListener('blur',()=>cancelNade());
 /* ===================== PERFORMANS ===================== */
 sky.renderOrder=1000; // gökyüzü en son: yalnızca görünen pikseller hesaplanır
 
+/* ===================== PARLAMA (BLOOM) ===================== */
+// Ekrandaki çok parlak pikseller çeyrek çözünürlükte bulanıklaştırılıp üstüne eklenir
+const fxBloom=(()=>{
+  const size=new THREE.Vector2(), zero=new THREE.Vector2(), cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1), sc=new THREE.Scene();
+  const vert='varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
+  const mk=(frag,extra={})=>new THREE.ShaderMaterial({vertexShader:vert,fragmentShader:'uniform sampler2D t; uniform vec2 d; uniform float k; varying vec2 v; '+frag,
+    uniforms:{t:{value:null},d:{value:new THREE.Vector2()},k:{value:1}},depthTest:false,depthWrite:false,...extra});
+  const bright=mk(`vec3 pick(vec2 o){ vec3 c=texture2D(t,v+o*d).rgb; return c*smoothstep(0.82,0.98,max(c.r,max(c.g,c.b))); }
+    void main(){ gl_FragColor=vec4((pick(vec2(-1,-1))+pick(vec2(1,-1))+pick(vec2(-1,1))+pick(vec2(1,1)))*0.25,1.0); }`);
+  const blur=mk(`void main(){ vec3 c=texture2D(t,v).rgb*0.227;
+    c+=(texture2D(t,v+d*1.385).rgb+texture2D(t,v-d*1.385).rgb)*0.316;
+    c+=(texture2D(t,v+d*3.231).rgb+texture2D(t,v-d*3.231).rgb)*0.0703;
+    gl_FragColor=vec4(c,1.0); }`);
+  const add=mk('void main(){ gl_FragColor=vec4(texture2D(t,v).rgb*k,1.0); }',{blending:THREE.AdditiveBlending,transparent:true});
+  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),bright); quad.frustumCulled=false; sc.add(quad);
+  const a=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false}), b=a.clone();
+  let frame=null;
+  const pass=(mat,tex,target,dx=0,dy=0)=>{ quad.material=mat; mat.uniforms.t.value=tex; mat.uniforms.d.value.set(dx,dy); renderer.setRenderTarget(target); renderer.render(sc,cam); };
+  return strength=>{
+    renderer.getDrawingBufferSize(size);
+    if(!frame||frame.image.width!==size.x||frame.image.height!==size.y){
+      frame?.dispose(); frame=new THREE.FramebufferTexture(size.x,size.y);
+      frame.minFilter=frame.magFilter=THREE.LinearFilter;
+      a.setSize(Math.max(1,size.x>>2),Math.max(1,size.y>>2)); b.setSize(a.width,a.height);
+    }
+    renderer.copyFramebufferToTexture(zero,frame);
+    pass(bright,frame,a,1/size.x,1/size.y);
+    for(const r of [1,2]){ pass(blur,a.texture,b,r/a.width,0); pass(blur,b.texture,a,0,r/a.height); }
+    add.uniforms.k.value=strength; pass(add,a.texture,null);
+  };
+})();
+
 /* ===================== ANA DÖNGÜ ===================== */
 let last=performance.now(), next=0, orbit=0, frames=0, fpsT=0;
 renderer.setAnimationLoop(now=>{
@@ -4018,6 +4189,7 @@ renderer.setAnimationLoop(now=>{
   renderer.clear();
   renderer.render(scene,camera);
   if(state==='play'||state==='pause'){ renderer.clearDepth(); renderer.render(wScene,wCam); }
+  if(+settings.bloom>0) fxBloom(+settings.bloom);
   if(settings.fps){
     frames++;
     if(now-fpsT>500){ $('fps').textContent=Math.round(frames*1000/(now-fpsT))+' FPS'; frames=0; fpsT=now; }
@@ -4133,6 +4305,7 @@ document.querySelectorAll('#roomSet [data-k]').forEach(el=>el.onchange=()=>{
 function closeOverlay(){ hideWin(); show(null); lock(); }
 netOverlay=action=>{
   if(!online) return false;
+  if(winDelay) return true; // kazanma ekranı gelmek üzere: menü açılmasın
   if(netPhase==='over'&&overlayOpen()) return true; // maç bitti: yalnızca butonlarla çıkılır (ESC, M, LOBİ etkisiz)
   if(overlayOpen()){ if(action!=='unlock') closeOverlay(); else show(null); return true; }
   if(action==='toggle'){ unlocked=true; if(document.pointerLockElement) document.exitPointerLock(); setBuy(false,false); closeChat(); show('mLobby'); renderLobby(); return true; }
@@ -4288,7 +4461,7 @@ function onNet(m){
     if(wantedMap&&wantedMap!==cfg.map) netStatus('Sunucu bu haritayı desteklemiyor (server.js güncellenmeli). Oda '+mapName(cfg.map)+' ile açıldı.');
     wantedMap=null;
     if(nextMatch&&online){
-      const winOpen=!!win;
+      const winOpen=!!win||!!winDelay;
       if(netPhase==='over') netPhase='wait';
       resetMatchState(); banner('OYUNCULAR BEKLENİYOR…',4);
       if(winOpen) show('mLobby');
@@ -4486,14 +4659,16 @@ function onMatchEnd(m){
   if(!again) won?sfx.win():sfx.lose();
   // bağlantı ve oda aynen kalır; lobi oyunun üstünde açılır
   state='play'; $('hud').classList.remove('hidden');
-  unlocked=true; if(document.pointerLockElement) document.exitPointerLock();
+  const freeMouse=()=>{ unlocked=true; if(document.pointerLockElement) document.exitPointerLock(); };
   const toLobby=()=>{ show('mLobby'); renderLobby(); };
   const champs=result.players.filter(p=>p.team===result.winner);
-  if(again||!champs.length) return win?undefined:toLobby(); // tekrar gelen sonuç ekranı yeniden açmaz
+  if(again||!champs.length){ if(win||winDelay) return; freeMouse(); return toLobby(); } // tekrar gelen sonuç ekranı yeniden açmaz
   renderLobby(); // lobi arkada güncel kalır
-  showWin({title:won?'ZAFER':'YENİLGİ',
+  const screen={title:won?'ZAFER':'YENİLGİ',
     sub:(result.winner===1?'MAVİ':'KIRMIZI')+' TAKIM KAZANDI  ·  '+myScore+' — '+foeScore,
-    players:champs,mvpId:result.mvp?.id},toLobby);
+    players:champs,mvpId:result.mvp?.id};
+  clearTimeout(winDelay);
+  winDelay=setTimeout(()=>{ winDelay=0; freeMouse(); setBuy(false,false); closeChat(); showWin(screen,toLobby); },WIN_DELAY_MS);
 }
 
 /* ---- Bot yapay zekâsı (yalnızca oda kurucusunda çalışır) ---- */
