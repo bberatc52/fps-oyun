@@ -3216,11 +3216,6 @@ function groundSpot(x,y,z,yaw,dist){
 const throwMs=(f,d)=>clamp(200+Math.hypot(d.x-f.x,d.z-f.z)*60,220,320), BOUNCE_MS=90;
 const handsAt=(x,y,z,yaw)=>({x:x-Math.sin(yaw)*.3,y:y+1.3,z:z-Math.cos(yaw)*.3,yaw});
 const myHands=()=>handsAt(player.pos.x,player.pos.y,player.pos.z,player.yaw);
-function handsOf(id){
-  if(id===myId) return myHands();
-  const e=ents.get(id);
-  return e&&[e.x,e.y,e.z,e.yaw].every(Number.isFinite)?handsAt(e.x,e.y,e.z,e.yaw):null;
-}
 function flyDrop(d,now){
   const f=d.from, t=now-f.t0, k=Math.min(1,t/f.ms), b=clamp((t-f.ms)/BOUNCE_MS,0,1);
   const run=k*(1.35-.35*k), endYaw=d.id*2.4;
@@ -3286,7 +3281,7 @@ function nearDrop(r){
 function takeNearest(){ const d=performance.now()>=dropCd&&canHandle()&&nearDrop(TAKE_R); if(d) takeDrop(d); }
 function updateDrops(){
   const now=performance.now();
-  if(pending&&now>pending.until){ pending=null; tip('Sunucu yanıt vermedi — server.js güncel olmayabilir'); }
+  if(pending&&now>pending.until){ pending=null; tip('Sunucu yanıt vermedi'); }
   for(const d of drops.values()) if(d.from) flyDrop(d,now);
   for(const d of drops.values()) if(d.skip&&dropDist(d)>AUTO_R+.3) d.skip=false; // kendi attığını geri almak için önce uzaklaş
   if(!canHandle()){ setText($('take'),''); return; }
@@ -4497,6 +4492,11 @@ function spawnPoint(e){
   return V3(cellX(c),height[c],cellZ(c));
 }
 
+function handsOf(id){
+  if(id===myId) return myHands();
+  const e=ents.get(id);
+  return e&&[e.x,e.y,e.z,e.yaw].every(Number.isFinite)?handsAt(e.x,e.y,e.z,e.yaw):null;
+}
 /* ---- Gelen mesajlar ---- */
 function onNet(m){
   // botların silah alma sonucu, kurucu henüz oyuna girmemiş olsa da işlenir
