@@ -344,7 +344,7 @@
   <div id="tGfx" class="hidden">
   <label class="row">Görüş alanı <input type="range" id="sFov" min="65" max="95" step="1"></label>
   <label class="row">Çözünürlük
-    <select id="sRes"><option value="0.65">Düşük (en hızlı)</option><option value="1">Normal</option><option value="1.5">Yüksek</option></select>
+    <select id="sRes"><option value="0.65">Düşük (en hızlı)</option><option value="0.85">Normal</option><option value="1">Yüksek</option></select>
   </label>
   <label class="row">FPS sınırı
     <select id="sCap"><option value="30">30</option><option value="60">60</option><option value="0">Sınırsız</option></select>
@@ -543,6 +543,8 @@ try{ Object.assign(settings, JSON.parse(localStorage.getItem('yikinti1v1')||'{}'
 if(!['arena','kasbah','ucurum'].includes(settings.map)) settings.map='arena';
 // yeni varsayılan grafik ayarları eski kayıtlara bir kez uygulanır
 if(!settings.v5) Object.assign(settings,{fov:75,res:'0.65',cap:'0',shadow:true,fps:true,bright:1,shadowQ:'2048',fog:'near',contrast:1,sat:1,muzzle:true,tracer:true,sparks:true,shells:true,v5:1});
+// Düşük (0.65) varsayılan: eski kayıtlara bir kez uygulanır
+if(!settings.v8) Object.assign(settings,{res:'0.65',v8:1});
 // efekt varsayılanları (1,0) eski kayıtlara bir kez uygulanır
 if(!settings.fx1) Object.assign(settings,{noise:1,normal:1,ao:1,sss:1,bloom:1,fx1:1});
 if(!settings.fx2) Object.assign(settings,{noise:.6,bloom:.5,fx2:1});
@@ -1304,27 +1306,44 @@ function buildUcurum(){
     if(i%3===0){ const c=new THREE.Mesh(new THREE.OctahedronGeometry(k*.22),cyan); c.scale.y=2.2; c.position.y=k*.45; g.add(c); }
     const y=rand(-18,20); g.position.set(Math.sin(a)*r,y,Math.cos(a)*r); stage.add(g); return {g,y,ph:rand(0,6)};
   });
-  // uzaktaki dev halka
-  const halo=new THREE.Group(); halo.position.set(-38,30,-90); stage.add(halo);
-  for(const [r,t,m] of [[20,1.1,matHull],[16.5,.25,cyan],[11,.5,gold]]) halo.add(new THREE.Mesh(new THREE.TorusGeometry(r,t,8,72),m));
-  // Nimbus atmosferi: kuzey ışıkları benzeri enerji perdesi
-  const auroraMat=new THREE.ShaderMaterial({
-    transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
-    uniforms:{uTime:{value:0}},
-    vertexShader:`varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader:`uniform float uTime; varying vec2 v;
+  // TON 618'den esinlenen dev karadelik: gölge, foton halkası, merceklenen yay, yatık disk ve jetler
+  const holeMat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, uniforms:{uTime:{value:0},uTilt:{value:new THREE.Vector3(-.17,.985,.13)}},
+    vertexShader:`varying vec2 v; void main(){ v=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z=min(gl_Position.z,gl_Position.w*.99999); }`,
+    fragmentShader:`uniform float uTime; uniform vec3 uTilt; varying vec2 v;
+      vec3 heat(float x){ return mix(mix(vec3(.02,.12,.32),vec3(.1,.78,.82),smoothstep(0.,.5,x)),vec3(.9,1.,.98),smoothstep(.5,1.,x)); }
       void main(){
-        float a=sin(v.y*3.14+uTime*.3)*.5+.5;
-        float b=sin(v.x*5.0+v.y*2.0+uTime*.7)*.5+.5;
-        float c=pow(sin(v.x*8.0+uTime*.5)*.5+.5,2.);
-        vec3 col=mix(vec3(.0,.15,.35),vec3(.05,.6,.8),a);
-        col=mix(col,vec3(.4,.9,1.),c*.5);
-        float alpha=a*.25+b*.15+c*.12;
-        gl_FragColor=vec4(col,alpha);
+        const float R=.2;
+        vec2 p=vec2(v.x*uTilt.y-v.y*uTilt.x,dot(v,uTilt.xy));
+        float r=length(p), a=atan(p.y,p.x), side=1.0-.4*p.x/(abs(p.x)+.25);
+        // dış ışıma ve kutup jetleri
+        vec3 col=vec3(.12,.6,.75); float al=exp(-max(r-R,0.)*5.0)*.35;
+        float jet=exp(-abs(p.x)/(.012+abs(p.y)*.035))*smoothstep(R,R*1.6,abs(p.y))*(1.-smoothstep(.45,.98,abs(p.y)));
+        col=mix(col,vec3(.5,.68,1.),clamp(jet*2.,0.,1.)); al=max(al,jet*.65);
+        // merceklenen arka disk: gölgenin üstünde kalın, altında ince yay
+        float w=p.y>0.?R*.95:R*.45, k=(r-R*1.08)/w;
+        float arc=smoothstep(0.,.08,k)*(1.-smoothstep(.2,1.,k));
+        float s1=.75+.25*sin(r*150.+sin(a*3.-uTime*.6)*3.);
+        col=mix(col,heat(clamp((1.-k)*s1*side,0.,1.)),arc); al=max(al,arc*.95);
+        // olay ufku ve foton halkası
+        float hole=1.-smoothstep(R*.99,R*1.04,r);
+        col=mix(col,vec3(0.),hole); al=max(al,hole);
+        float ring=exp(-pow((r-R*1.07)/(R*.035),2.));
+        col=mix(col,vec3(.82,1.,.97),ring); al=max(al,ring);
+        // öndeki yatık birikim diski
+        vec2 q=vec2(p.x,p.y/uTilt.z); float d=length(q), th=atan(q.y,q.x);
+        float disk=smoothstep(R*1.25,R*1.6,d)*(1.-smoothstep(R*2.6,.97,d));
+        if(p.y>0.) disk*=smoothstep(R,R*1.15,r);
+        float s2=.72+.18*sin(d*70.+sin(th*2.+uTime*.5)*2.)+.1*sin(th*9.-uTime*1.4+d*25.);
+        float t=clamp((1.-(d-R*1.25)/.65)*s2*side,0.,1.);
+        col=mix(col,heat(t),clamp(disk*1.3,0.,1.)); al=max(al,disk*(.55+.45*s2));
+        gl_FragColor=vec4(col,al);
       }`});
-  const aurora=new THREE.Mesh(new THREE.PlaneGeometry(120,20),auroraMat);
-  aurora.position.set(0,24,-80); aurora.rotation.x=-.25; stage.add(aurora);
-  const aurora2=aurora.clone(); aurora2.position.set(-40,28,-85); aurora2.rotation.x=-.2; aurora2.rotation.z=.15; aurora2.scale.set(.7,1,.7); stage.add(aurora2);
+  const blackHole=new THREE.Mesh(new THREE.PlaneGeometry(58,58),holeMat);
+  // haritada sabit bir nokta: yürüdükçe bakış açısı ve perspektif değişir
+  const holePos=new THREE.Vector3(36,68,-124), diskUp=new THREE.Vector3(.12,.40,.91).normalize();
+  const toCam=new THREE.Vector3(), axis=new THREE.Vector3(), inv=new THREE.Quaternion();
+  blackHole.frustumCulled=false; blackHole.renderOrder=-1; stage.add(blackHole);
   // Uzayda yüzen enerji küreleri
   const orbMat=new THREE.MeshBasicMaterial({color:0x66ffff,transparent:true,opacity:.2,blending:THREE.AdditiveBlending});
   const orbs=Array.from({length:12},(_,i)=>{ const o=new THREE.Mesh(new THREE.SphereGeometry(rand(.4,1.2),12,8),orbMat);
@@ -1350,7 +1369,18 @@ function buildUcurum(){
   // kamera hizasında yağmur: ince, uzun çizgiler, rüzgârla yana kayar
   let strike=0, next=0;
   return t=>{
-    auroraMat.uniforms.uTime.value=t*.7;
+    // çok hafif salınım ve nabız
+    const ht=calm.matches?0:t;
+    holeMat.uniforms.uTime.value=ht;
+    blackHole.position.copy(holePos); blackHole.position.y+=Math.sin(ht*.35)*1.2;
+    blackHole.scale.setScalar(1+Math.sin(ht*.8)*.015);
+    blackHole.lookAt(camera.position);
+    // diskin eğimi ve basıklığı oyuncunun bulunduğu yere göre hesaplanır
+    const facing=toCam.copy(camera.position).sub(blackHole.position).normalize().dot(diskUp);
+    axis.copy(diskUp).applyQuaternion(inv.copy(blackHole.quaternion).invert());
+    const roll=Math.atan2(axis.y,axis.x)+Math.sin(ht*.23)*.025;
+    holeMat.uniforms.uTilt.value.set(Math.cos(roll),Math.sin(roll),THREE.MathUtils.clamp(facing*.34,.06,.3));
+    blackHole.updateMatrixWorld();
     for(const o of orbs){ const ph=o.ph+t*o.spd; o.o.position.y+=Math.sin(ph)*.004; o.o.material.opacity=.15+.1*Math.sin(ph*1.7); }
     fall.forEach(([x,y,z],i)=>{ const h=((y-t*14)%16+16)%16-5, c=camera.position; drops3.set([c.x+x,c.y+h,c.z+z,c.x+x+.05,c.y+h+.55,c.z+z],i*6); });
     rg.attributes.position.needsUpdate=true;
@@ -1362,7 +1392,6 @@ function buildUcurum(){
     for(const f of floaters){ f.g.position.y=f.y+Math.sin(t*.35+f.ph)*1.2; f.g.rotation.y=t*.03+f.ph; }
     rings.forEach((o,i)=>{ if(i<2){ o.rotation.x=Math.PI/2+Math.sin(t*.9+i*2)*.35; o.rotation.y=t*(i?-.8:.6); } else o.rotation.y=t*.7; });
     for(const c of clouds) c.t.offset.set(t*c.speed,t*c.speed*.6);
-    halo.rotation.z=t*.04;
   };
 }
 
@@ -1512,8 +1541,6 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(140,24,12), new THREE.ShaderMa
         c=mix(c,vec3(.11,.15,.23),cl*.8);
         c+=vec3(.45,.55,.85)*flash*(.25+cl);
         c=mix(c,vec3(.002,.006,.012),smoothstep(0.,.55,-t));
-        float m=dot(n,normalize(vec3(-.35,.45,-.82)));
-        c+=vec3(.2,.6,.65)*pow(max(m,0.),30.)*.5+vec3(.7,1.,1.)*(smoothstep(.996,.9965,m)-smoothstep(.9975,.998,m));
       }
       if(day>.5){
         c=mix(vec3(.95,.42,.14),vec3(.32,.17,.3),smoothstep(0.,.25,y)); c=mix(c,vec3(.05,.09,.27),smoothstep(.2,.65,y));
@@ -1802,6 +1829,7 @@ function setSky(map){
   sun.color.setHex(p.sun); sun.intensity=abyss?1.7:day?2.7:2.2;
   vignette.style.background=`radial-gradient(ellipse at center,#0000 55%,${abyss?'#020a1857':day?'#280e043d':'#08081452'} 100%)`;
   skyFlash.value=0;
+  renderer.toneMappingExposure=day?.93:1; // Kasbah bir tık kısık
   // Harita başına rim ışıklarını güncelle
   for(const k in rimLights) rimLights[k].forEach(l=>scene.remove(l)); // eskileri kaldır
   rimLights[id]=[]; const rc=RIM_CONFIGS[id];
@@ -4276,7 +4304,7 @@ function renderLobby(){
   });
   document.querySelectorAll('#roomSet [data-k]').forEach(el=>{
     if(el.type==='checkbox') el.checked=cfg[el.dataset.k]; else el.value=cfg[el.dataset.k];
-    el.disabled=!isHost()||playing;
+    el.disabled=!isHost()||(playing&&!result); // maç bitince kurucu sonraki maçı ayarlayabilir
   });
   $('teamBtn').disabled=playing;
   renderResult();
