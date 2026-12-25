@@ -176,9 +176,9 @@
   #mWin #winNext:focus-visible{outline:2px solid #fff;outline-offset:5px}
   #mWin #winNext:active{box-shadow:none;background:#c99f47}
   @media(max-height:560px){#winHead{top:2vh}#winSub{margin-top:4px}#winFoot{bottom:8px;gap:8px}#winMvp header{padding:3px 10px}#winMvp b{font-size:18px}#winMvp dl div{flex-direction:row-reverse;justify-content:center;align-items:baseline;gap:5px;padding:3px}#winMvp dd{font-size:15px}#mWin #winNext{padding:8px 24px}}
-  body.winning :is(#hud,#timer,#chat,#board,#scope){visibility:hidden}
+  body.winning :is(#hud,#timer,#chat,#board,#scope,#fade){visibility:hidden}
   /* herhangi bir menü (lobi, duraklatma, ayarlar, sonuç) açıkken oyun içi göstergeler gizlenir */
-  body:has(.screen:not(.hidden)) :is(#hud,#timer,#board,#scope){visibility:hidden}
+  body:has(.screen:not(.hidden)) :is(#hud,#timer,#board,#scope,#fade){visibility:hidden}
   /* ===================== MOBİL MOD (16:9 sahne, 960x540) ===================== */
   html.mobile{background:#000;overflow:hidden;touch-action:none}
   html.mobile body{position:fixed;width:960px;height:540px;transform-origin:0 0;--vmin:5.4px;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -244,7 +244,7 @@
 <body>
 
 <div id="hud" class="hidden">
-  <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div><div id="warp" style="position:fixed;inset:0;background:radial-gradient(circle,#bff8ff,#1c8fb0 55%,#06222c);opacity:0;pointer-events:none"></div><div id="spec" style="position:fixed;left:0;right:0;bottom:120px;text-align:center;font:700 16px sans-serif;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none"></div><div id="haze" style="position:fixed;inset:0;background:#9aa0a3;opacity:0;pointer-events:none"></div><div id="white" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none"></div><div id="dmg"></div><div id="fx"></div><div id="feed"></div>
+  <div id="warp" style="position:fixed;inset:0;background:radial-gradient(circle,#bff8ff,#1c8fb0 55%,#06222c);opacity:0;pointer-events:none"></div><div id="spec" style="position:fixed;left:0;right:0;bottom:120px;text-align:center;font:700 16px sans-serif;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none"></div><div id="haze" style="position:fixed;inset:0;background:#9aa0a3;opacity:0;pointer-events:none"></div><div id="white" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none"></div><div id="dmg"></div><div id="fx"></div><div id="feed"></div>
   <div id="top">
     <span class="me">SEN <b id="myScore">0</b></span>
     <span class="mid"><small id="limitLbl">HEDEF 5</small><b id="round">TUR 1</b></span>
@@ -274,6 +274,7 @@
   <div id="fps"></div>
 </div>
 <div id="board" hidden></div>
+<div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8"></div>
 
 <div id="scope" hidden><span id="range"></span></div><div id="timer"></div>
 <div id="chat"><div id="log"></div><input id="cin" maxlength="80" autocomplete="off" hidden></div>
@@ -2671,7 +2672,7 @@ function endRound(won){
   deathT=.001; lastKill=null;
 }
 function endMatch(){
-  state='end'; firing=false; closeChat(); setBuy(false,false); $('timer').textContent=''; $('scope').hidden=true;
+  state='end'; firing=false; $('fade').style.opacity=0; closeChat(); setBuy(false,false); $('timer').textContent=''; $('scope').hidden=true;
   const won=myScore>foeScore;
   $('endTitle').textContent=won?'ZAFER':'YENİLGİ';
   $('endTitle').style.color=won?'#6fe39a':'#ff5a5a';
@@ -4132,6 +4133,7 @@ document.querySelectorAll('#roomSet [data-k]').forEach(el=>el.onchange=()=>{
 function closeOverlay(){ hideWin(); show(null); lock(); }
 netOverlay=action=>{
   if(!online) return false;
+  if(netPhase==='over'&&overlayOpen()) return true; // maç bitti: yalnızca butonlarla çıkılır (ESC, M, LOBİ etkisiz)
   if(overlayOpen()){ if(action!=='unlock') closeOverlay(); else show(null); return true; }
   if(action==='toggle'){ unlocked=true; if(document.pointerLockElement) document.exitPointerLock(); setBuy(false,false); closeChat(); show('mLobby'); renderLobby(); return true; }
   return false;
@@ -4619,7 +4621,8 @@ function spread(b,dt){
 function botStep(b,dt){
   // oda kuruculuğu yeni devralındıysa alanlar henüz boş olabilir
   b.liveT=(b.liveT||0)+dt; b.path??=[]; b.cool??=1; b.fails??=0; b.plan??=makePlan(b);
-  if(b.blind>0){ b.blind-=dt; b.cool=Math.max(b.cool,.45); return; }
+  b.aimT=Math.max(0,(b.aimT||0)-dt);
+  if(b.blind>0){ b.aimT=0; b.blind-=dt; b.cool=Math.max(b.cool,.45); return; }
   const skill=DIFF[cfg.diff]||DIFF.normal, eye=V3(b.x,b.y+1.6,b.z), w=weapons[botGun(b)];
   b.ammo??=w.size;
   if(b.reloadT>0){ b.reloadT-=dt; if(b.reloadT<=0) b.ammo=w.size; }
@@ -4633,6 +4636,8 @@ function botStep(b,dt){
   if(seen){
     intel[b.team]={x:seen.at.x,y:seen.at.y-1.6,z:seen.at.z,time:performance.now()};
     b.yaw=Math.atan2(b.x-seen.at.x,b.z-seen.at.z); b.cool-=dt;
+    b.pitch=Math.atan2(seen.at.y-eye.y,near); // ilk atıştan önce de hedefe baksın
+    if(w.scope||(w.pellets===1&&near>12)) b.aimT=.6; // görüş kısa süre kesilince dürbün hemen kapanmaz
     if(b.cool<=0&&!(b.reloadT>0)){
       // atış temposu, seri, saçma ve şarjör bot maçındaki gibi silaha bağlıdır
       if(!(b.burst>0)) b.burst=w.auto?3+(Math.random()*4|0):1;
@@ -4693,8 +4698,8 @@ setInterval(()=>{
     if(netPhase==='live'&&b.alive&&b.hp>0) botStep(b,.05);
     else if(netPhase==='end'&&b.alive&&b.hp>0) botLoot(b,.05);
     const i=botGun(b);
-    b.w=i; b.c=0; b.a=false; b.r=b.reloadT>0?1-b.reloadT/weapons[i].reload:0; b.n=b.ammo??weapons[i].size;
-    send({t:'state',id:b.id,x:b.x,y:b.y,z:b.z,yaw:b.yaw,pitch:b.pitch,hp:b.hp,w:i,r:b.r,n:b.n,eco:b.eco});
+    b.w=i; b.c=0; b.a=netPhase==='live'&&b.hp>0&&b.aimT>0&&!(b.reloadT>0)&&!weapons[i].melee; b.r=b.reloadT>0?1-b.reloadT/weapons[i].reload:0; b.n=b.ammo??weapons[i].size;
+    send({t:'state',id:b.id,x:b.x,y:b.y,z:b.z,yaw:b.yaw,pitch:b.pitch,hp:b.hp,w:i,a:b.a?1:0,r:b.r,n:b.n,eco:b.eco});
   }
 },50);
 
