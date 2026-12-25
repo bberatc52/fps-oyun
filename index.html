@@ -88,9 +88,10 @@
 #buy .item svg{flex:1;min-height:0;width:100%}
 #buy .item kbd{position:absolute;left:7px;top:5px;font-family:inherit;font-size:11px;opacity:.5}
 #buy button:hover:enabled,#buy button:focus-visible{border-color:#cfd4d6;background:#ffffff30}
-#buy button:disabled{opacity:.35}
+#buy button:disabled{opacity:.35}#buy button.off{opacity:.35}
 #buy button.have{opacity:1;border-color:#c9fff0;background:#8fd6c0;color:#0d211b}#buy button.have:hover:enabled,#buy button.have.vh{background:#a9e6d3;border-color:#fff}#buy button.have svg{fill:#14302a;stroke:#14302a}#buy button.have svg .ln{stroke:#8fd6c0}
 #buy svg{fill:#d5dadd;stroke:#eef2f4;stroke-width:.8;stroke-linejoin:round}#buy svg .ln{fill:none;stroke:#30363a}
+#buy button.want,#buy button.want:hover,#buy button.want.vh{opacity:1;background:#ffd23f;border-color:#fff0b0;color:#241c00}#buy button.want svg{fill:#241c00;stroke:#241c00}#buy button.want:disabled{opacity:.5}
 #buy footer{display:flex;gap:8px;margin-top:14px;border-top:1px solid #ffffff40;padding-top:14px}
 #buy footer button{flex:1;height:96px}#buy footer svg{height:48px;margin:auto;display:block}
 #buy h5{font-size:18px;border-bottom:1px solid #ffffff30;padding-bottom:8px}
@@ -413,7 +414,7 @@
     <b>L</b><span>Fare kilidini aç / kapat</span>
     <b>Tab (basılı)</b><span>Skor tablosu</span>
     <b>M</b><span>Çevrimiçi: lobi</span>
-    <b>B</b><span>Satın alma menüsü (1–6 ve sıra; 7–9 bomba; Z zırh; sağ tık: sat)</span>
+    <b>B</b><span>Satın alma menüsü (sol tık: al; sağ tık: sat; orta tık: iste)</span>
     <b>Enter veya /</b><span>Sohbet / komut</span>
     <b>Esc veya P</b><span>Duraklat (P: devam et)</span>
   </div>
@@ -3052,7 +3053,7 @@ const ART={
 };
 const LINES={14:'M16 18H44 M58 19H106 M94 14V24 M100 14V24 M68 28Q70 33 74 30',13:'M12 20V30 M19 20V30 M26 20V30 M33 20V30 M58 20L61 22L58 24 M66 20L69 22L66 24 M74 20L77 22L74 24',0:'M30 17H82 M44 13V10 M90 17V21 M95 17V21 M46 25H56 M48 28L46 36',1:'M34 17H60 M70 17V26 M76 17V26 M82 17V26 M88 17V26',2:'M42 16H80 M46 13V19 M50 13V19 M54 22Q58 30 50 30',3:'M64 16H96 M46 28L42 36 M60 12V22',4:'M36 16H80 M88 17V21 M94 17V21 M62 30H70 M63 35H72',5:'M36 22H106 M46 28H60 M56 16L62 12 M110 18V24',9:'M40 17H80 M70 13V22 M76 13V22 M50 28H62',10:'M32 21H112 M46 30H60 M58 7V4H62V7',11:'M34 19H82 M54 30H76 M54 34H76 M88 15V20 M100 15V20'};
 const svg=k=>`<svg viewBox="0 0 120 44" aria-hidden="true"><path d="${ART[k]}"/><path class="ln" d="${LINES[k]||LINES[{6:2,7:4,8:1,12:11}[k]]||''}"/></svg>`;
-let pickCat=0, shopStart=null;
+let shopStart=null;
 // takımdan silah isteme: çevrimiçi blok bunları doldurur, bot maçında takım arkadaşı yoktur
 let requestGun=()=>tip('Silah istemek için takım arkadaşı gerekir (çevrimiçi maç)');
 let giveGun=()=>{}, wantList=()=>[], myWant=()=>null, onBought=()=>{};
@@ -3328,7 +3329,7 @@ function buyNade(k){
 function nadeCard(k){
   const n=NADES[k], full=inv[k]>=n.max, b=document.createElement('button');
   b.className='item'+(inv[k]?' have':''); b.disabled=!inv[k]&&!cheats.para&&credits<n.price; b.onclick=()=>buyNade(k); b.oncontextmenu=()=>sellNade(k);
-  b.innerHTML=`<kbd>${n.key}</kbd><span>${inv[k]}/${n.max} · ${n.price} ¤</span><span>${n.name}</span>`;
+  b.innerHTML=`<span>${inv[k]}/${n.max} · ${n.price} ¤</span><span>${n.name}</span>`;
   return b;
 }
 function nextNade(){
@@ -3446,9 +3447,11 @@ function card(i,key){
   const armor=i<0, w=weapons[i], price=i===-1?ARMOR:i===-2?ARMOR/2:w.price;
   const have=i===-1?player.armor>=50:i===-2?player.armor>=25&&player.armor<50:i===primary||i===sidearm;
   const b=document.createElement('button'); b.className='item'+(have?' have':'');
-  b.disabled=(i===-2&&player.armor>=50)||(!have&&!cheats.para&&credits+slotRefund(i)<price);
+  const off=(i===-2&&player.armor>=50)||(!have&&!cheats.para&&credits+slotRefund(i)<price);
+  // istenebilen silah parası yetmese de tıklanabilir kalır (yalnızca soluk görünür)
+  if(!armor&&w.price>0){ if(off) b.classList.add('off'); if(myWant()===i) b.classList.add('want'); } else b.disabled=off;
   if(!armor&&w.price>0) b.onwant=()=>requestGun(i); b.oncontextmenu=()=>sell(i); b.onclick=()=>{ if(!have) buy(i,price); };
-  b.innerHTML=`<kbd>${key}</kbd>${svg(armor?'armor':i)}<span>${have?(canSell(i)?'SAĞ TIK: SAT':'MEVCUT'):price?price+' ¤':'ÜCRETSİZ'}</span><span>${armor?(i===-2?'YARIM ZIRH':'ZIRH'):w.name}${!armor&&myWant()===i?' · İSTENDİ':''}</span>`;
+  b.innerHTML=`${svg(armor?'armor':i)}<span>${have?(canSell(i)?'SAĞ TIK: SAT':'MEVCUT'):price?price+' ¤':'ÜCRETSİZ'}</span><span>${armor?(i===-2?'YARIM ZIRH':'ZIRH'):w.name}${!armor&&myWant()===i?' · İSTENDİ':''}</span>`;
   b.onmouseenter=b.onfocus=()=>showInfo(i);
   return b;
 }
@@ -3468,7 +3471,7 @@ function renderBuy(){
   const box=$('buy');
   box.innerHTML=`<div class="wrap"><div class="top"><span id="bTime">0:${String(Math.max(0,Math.ceil(phaseT))).padStart(2,'0')}</span><button class="x" aria-label="Kapat">✕</button></div>
   <div class="main"><div class="me-panel"><div class="box"><b>Sen</b><br>${sidearm===null?'':svg(sidearm)}${primary===null?'':svg(primary)}<div class="muted">${player.armor>0?'Zırh '+Math.ceil(player.armor):'Zırh yok'}</div><div class="money">${cheats.para?'∞':credits} ¤</div></div>
-  <div class="muted">SIRADAKİ TUR EN AZ: <b>${reward(credits,false)} ¤</b><br>Galibiyette: ${reward(credits,true)} ¤</div><div class="muted">${pickCat?'Silah numarasına bas (Esc: geri)':(MOBILE?'Dokun: al · Basılı tut: sat':'Kategori, sonra silah numarası. Sağ tık: sat · B: kapat')}</div></div>
+  <div class="muted">SIRADAKİ TUR EN AZ: <b>${reward(credits,false)} ¤</b><br>Galibiyette: ${reward(credits,true)} ¤</div><div class="muted">${MOBILE?'Dokun: al · Basılı tut: sat':'Sol tık: al · Sağ tık: sat · Orta tık: iste · B: kapat'}</div></div>
   <div><div class="wants" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div><div class="cols"></div><footer></footer></div><aside></aside></div></div>`;
   const cols=box.querySelector('.cols');
   const col=()=>cols.appendChild(document.createElement('section'));
@@ -3476,7 +3479,7 @@ function renderBuy(){
   let sec;
   CATS.forEach(([,list],c)=>{
     if([0,1,3,4].includes(c)) sec=col();
-    const h=document.createElement('h4'); h.textContent=titles[c]+' · '+(c+1); if(pickCat===c+1) h.style.color='#4fe0bb';
+    const h=document.createElement('h4'); h.textContent=titles[c];
     sec.append(h,...list.map((i,n)=>card(i,(c+1)+'-'+(n+1))));
   });
   const d=col(); d.innerHTML='<h4>SAVUNMA</h4>'; d.append(card(-1,'Z'),card(-2,'X'),...Object.keys(NADES).map(nadeCard));
@@ -3484,7 +3487,7 @@ function renderBuy(){
   box.querySelector('footer').append(k);
   for(const r of wantList()){
     const b=document.createElement('button'), w=weapons[r.w];
-    b.textContent=r.name+' · '+w.name+' · '+w.price+' ¤ — AL'; b.disabled=credits<w.price; b.onclick=()=>giveGun(r.id);
+    b.className='want'; b.textContent=r.name+' · '+w.name+' · '+w.price+' ¤ — AL'; b.disabled=credits<w.price; b.onclick=()=>giveGun(r.id);
     box.querySelector('.wants').append(b);
   }
   box.querySelector('.x').onclick=()=>setBuy(false);
@@ -3535,24 +3538,11 @@ function sellNade(k){
 }
 function buyKey(e){
   e.preventDefault();
-  if(e.repeat) return;
-  if(e.code==='Escape'){ if(pickCat){ pickCat=0; renderBuy(); } else setBuy(false); return; }
-  if(e.code==='KeyZ'){ if(player.armor<50) buy(-1,ARMOR); return; }
-  if(e.code==='KeyX'){ if(player.armor<25) buy(-2,ARMOR/2); return; }
-  const n=+(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)||[])[1];
-  if(!n) return;
-  const nk=Object.keys(NADES).find(k=>NADES[k].key===n);
-  if(!pickCat&&nk) return buyNade(nk);
-  if(!pickCat){ if(n<=CATS.length){ pickCat=n; renderBuy(); } return; }
-  const i=CATS[pickCat-1][1][n-1];
-  if(i===undefined) return;
-  pickCat=0;
-  if(i!==primary&&i!==sidearm) buy(i,weapons[i].price);
-  renderBuy();
+  if(!e.repeat) setBuy(false);
 }
 function setBuy(open,relock=true){
   if(open===buyOpen) return;
-  buyOpen=open; document.body.classList.toggle('buying',open); pickCat=0; $('buy').hidden=!open; firing=aiming=alt=false;
+  buyOpen=open; document.body.classList.toggle('buying',open); $('buy').hidden=!open; firing=aiming=alt=false;
   if(open){ renderBuy(); if(locked()){ vcur.hidden=false; vx=VW()/2; vy=VH()/2; moveCursor(0,0); } }
   else { vcur.hidden=true; if(relock&&!locked()) lock(); }
 }
@@ -4158,7 +4148,7 @@ addEventListener('keydown',e=>{
   if(netOn()&&!$('mLobby').classList.contains('hidden')){ if(e.code==='Escape') netOverlay('close'); return; }
   if(e.key==='Enter'||e.key==='/'){ e.preventDefault(); setBuy(false); openChat(e.key==='/'?'/':''); return; }
   if(e.code==='KeyB'&&!e.repeat){ if(phase==='buy') setBuy(!buyOpen); else tip('Sadece satın alma aşamasında'); return; }
-  if(buyOpen&&/^(Escape|KeyZ|Digit\d|Numpad\d)$/.test(e.code)) return buyKey(e);
+  if(buyOpen&&e.code==='Escape') return buyKey(e);
   if(e.code==='KeyL'){
     if(e.repeat||freeLook) return;
     if(document.pointerLockElement===canvas){ unlocked=true; firing=aiming=alt=false; document.exitPointerLock(); tip('Fare serbest — L veya tık: kilitle'); tipT=3; }
