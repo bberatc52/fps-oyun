@@ -2645,6 +2645,7 @@ function botBuy(bot){
     }
   }
   if(bot.armor<50&&bot.credits>=ARMOR){ bot.credits-=ARMOR; bot.armor=50; }
+  else if(bot.armor<25&&bot.credits>=ARMOR/2){ bot.credits-=ARMOR/2; bot.armor=25; }
   if(bot.primary===null&&weapons[bot.sidearm].price===0){
     const can=weapons.map((w,i)=>i).filter(i=>weapons[i].side&&weapons[i].price>0&&weapons[i].price<=bot.credits);
     if(can.length) pay(pick(can));
@@ -3052,6 +3053,9 @@ const ART={
 const LINES={14:'M16 18H44 M58 19H106 M94 14V24 M100 14V24 M68 28Q70 33 74 30',13:'M12 20V30 M19 20V30 M26 20V30 M33 20V30 M58 20L61 22L58 24 M66 20L69 22L66 24 M74 20L77 22L74 24',0:'M30 17H82 M44 13V10 M90 17V21 M95 17V21 M46 25H56 M48 28L46 36',1:'M34 17H60 M70 17V26 M76 17V26 M82 17V26 M88 17V26',2:'M42 16H80 M46 13V19 M50 13V19 M54 22Q58 30 50 30',3:'M64 16H96 M46 28L42 36 M60 12V22',4:'M36 16H80 M88 17V21 M94 17V21 M62 30H70 M63 35H72',5:'M36 22H106 M46 28H60 M56 16L62 12 M110 18V24',9:'M40 17H80 M70 13V22 M76 13V22 M50 28H62',10:'M32 21H112 M46 30H60 M58 7V4H62V7',11:'M34 19H82 M54 30H76 M54 34H76 M88 15V20 M100 15V20'};
 const svg=k=>`<svg viewBox="0 0 120 44" aria-hidden="true"><path d="${ART[k]}"/><path class="ln" d="${LINES[k]||LINES[{6:2,7:4,8:1,12:11}[k]]||''}"/></svg>`;
 let pickCat=0, shopStart=null;
+// takımdan silah isteme: çevrimiçi blok bunları doldurur, bot maçında takım arkadaşı yoktur
+let requestGun=()=>tip('Silah istemek için takım arkadaşı gerekir (çevrimiçi maç)');
+let giveGun=()=>{}, wantList=()=>[], myWant=()=>null, onBought=()=>{};
 /* ===================== BOMBALAR ===================== */
 const NADES={he:{name:'EL BOMBASI',price:300,max:1,fuse:2.2,col:0x3f5a2e,key:7},
   smoke:{name:'SİS BOMBASI',price:300,max:1,fuse:1.8,col:0x8a9296,key:8},
@@ -3439,17 +3443,18 @@ function updateNades(dt){
 }
 
 function card(i,key){
-  const armor=i<0, w=weapons[i], price=armor?ARMOR:w.price;
-  const have=armor?player.armor>=50:i===primary||i===sidearm;
+  const armor=i<0, w=weapons[i], price=i===-1?ARMOR:i===-2?ARMOR/2:w.price;
+  const have=i===-1?player.armor>=50:i===-2?player.armor>=25&&player.armor<50:i===primary||i===sidearm;
   const b=document.createElement('button'); b.className='item'+(have?' have':'');
-  b.disabled=!have&&!cheats.para&&credits+slotRefund(i)<price; b.oncontextmenu=()=>sell(i); b.onclick=()=>{ if(!have) buy(i,price); };
-  b.innerHTML=`<kbd>${key}</kbd>${svg(armor?'armor':i)}<span>${have?(canSell(i)?'SAĞ TIK: SAT':'MEVCUT'):price?price+' ¤':'ÜCRETSİZ'}</span><span>${armor?'ZIRH':w.name}</span>`;
+  b.disabled=(i===-2&&player.armor>=50)||(!have&&!cheats.para&&credits+slotRefund(i)<price);
+  if(!armor&&w.price>0) b.onwant=()=>requestGun(i); b.oncontextmenu=()=>sell(i); b.onclick=()=>{ if(!have) buy(i,price); };
+  b.innerHTML=`<kbd>${key}</kbd>${svg(armor?'armor':i)}<span>${have?(canSell(i)?'SAĞ TIK: SAT':'MEVCUT'):price?price+' ¤':'ÜCRETSİZ'}</span><span>${armor?(i===-2?'YARIM ZIRH':'ZIRH'):w.name}${!armor&&myWant()===i?' · İSTENDİ':''}</span>`;
   b.onmouseenter=b.onfocus=()=>showInfo(i);
   return b;
 }
 function showInfo(i){
   const a=$('buy').querySelector('aside'); if(!a) return;
-  if(i<0){ a.innerHTML='<h5>ZIRH | SAVUNMA</h5><p class="muted">50 zırh puanı. Alınan hasarın bir kısmını emer (en fazla %66).</p>'; return; }
+  if(i<0){ a.innerHTML=(i===-2?'<h5>YARIM ZIRH | SAVUNMA</h5><p class="muted">25':'<h5>ZIRH | SAVUNMA</h5><p class="muted">50')+' zırh puanı. Alınan hasarın bir kısmını emer (en fazla %66).</p>'; return; }
   const w=weapons[i], k=w.melee, type=k?'BIÇAK':CATS.find(c=>c[1].includes(i))[0];
   const box=(l,v,p)=>`<div>${l}<b>${v}</b><i style="width:${clamp(p*100,5,100)}%"></i></div>`;
   const dmg=m=>Math.round(w.dmg*m), far=dmgAt(w,25), near=dmgAt(w,10), x=w.pellets>1?' ×'+w.pellets:'';
@@ -3464,7 +3469,7 @@ function renderBuy(){
   box.innerHTML=`<div class="wrap"><div class="top"><span id="bTime">0:${String(Math.max(0,Math.ceil(phaseT))).padStart(2,'0')}</span><button class="x" aria-label="Kapat">✕</button></div>
   <div class="main"><div class="me-panel"><div class="box"><b>Sen</b><br>${sidearm===null?'':svg(sidearm)}${primary===null?'':svg(primary)}<div class="muted">${player.armor>0?'Zırh '+Math.ceil(player.armor):'Zırh yok'}</div><div class="money">${cheats.para?'∞':credits} ¤</div></div>
   <div class="muted">SIRADAKİ TUR EN AZ: <b>${reward(credits,false)} ¤</b><br>Galibiyette: ${reward(credits,true)} ¤</div><div class="muted">${pickCat?'Silah numarasına bas (Esc: geri)':(MOBILE?'Dokun: al · Basılı tut: sat':'Kategori, sonra silah numarası. Sağ tık: sat · B: kapat')}</div></div>
-  <div><div class="cols"></div><footer></footer></div><aside></aside></div></div>`;
+  <div><div class="wants" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div><div class="cols"></div><footer></footer></div><aside></aside></div></div>`;
   const cols=box.querySelector('.cols');
   const col=()=>cols.appendChild(document.createElement('section'));
   const titles=['BEYLİK SİLAHLAR','HAFİF MAKİNELİLER','POMPALI TÜFEKLER','TÜFEKLER','KESKİN NİŞANCI','MAKİNELİ TÜFEKLER'];
@@ -3474,9 +3479,14 @@ function renderBuy(){
     const h=document.createElement('h4'); h.textContent=titles[c]+' · '+(c+1); if(pickCat===c+1) h.style.color='#4fe0bb';
     sec.append(h,...list.map((i,n)=>card(i,(c+1)+'-'+(n+1))));
   });
-  const d=col(); d.innerHTML='<h4>SAVUNMA</h4>'; d.append(card(-1,'Z'),...Object.keys(NADES).map(nadeCard));
+  const d=col(); d.innerHTML='<h4>SAVUNMA</h4>'; d.append(card(-1,'Z'),card(-2,'X'),...Object.keys(NADES).map(nadeCard));
   const k=document.createElement('button'); k.className='have'; k.innerHTML=svg(KNIFE)+'COMMANDO KNIFE · 3'; k.onmouseenter=k.onfocus=()=>showInfo(KNIFE);
   box.querySelector('footer').append(k);
+  for(const r of wantList()){
+    const b=document.createElement('button'), w=weapons[r.w];
+    b.textContent=r.name+' · '+w.name+' · '+w.price+' ¤ — AL'; b.disabled=credits<w.price; b.onclick=()=>giveGun(r.id);
+    box.querySelector('.wants').append(b);
+  }
   box.querySelector('.x').onclick=()=>setBuy(false);
   showInfo(cur);
 }
@@ -3487,24 +3497,36 @@ function buy(i,c){
   if(i>=0&&shopStart&&shopStart[slotOf(i)]===i){ const o=curIn(slotOf(i)); if(o!==i) sell(o); return; }
   if(!cheats.para&&credits+back<c) return;
   if(!cheats.para) credits+=back-c;
-  if(i<0) player.armor=50;
-  else { const w=weapons[i]; if(w.side) sidearm=i; else primary=i; w.mag=w.size; w.res=w.maxRes; switchWeapon(i); }
+  if(i<0) player.armor=i===-2?25:50;
+  else { const w=weapons[i]; dropUnsellable(slotOf(i),i); if(w.side) sidearm=i; else primary=i; w.mag=w.size; w.res=w.maxRes; switchWeapon(i); }
+  if(i>=0) onBought(i);
   sfx.beep(880); renderBuy();
+}
+// satılamayan silah yenisi alınınca yere atılır; bedava başlangıç tabancası atılmaz
+function dropUnsellable(slot,next){
+  const old=curIn(slot);
+  if(old===null||old===next||old===2||canSell(old)) return;
+  const p=player.pos, g=gunData(old,groundSpot(p.x,p.y,p.z,player.yaw,1.8));
+  if(shopStart) shopStart[slot]=null; // artık elde değil: yeni silah satılınca geri gelmez
+  if(netOn()) pending={until:performance.now()+2000};
+  placeDrop(g,myHands());
 }
 const slotOf=i=>weapons[i].side?'sidearm':'primary';
 const curIn=slot=>slot==='sidearm'?sidearm:primary;
 // yalnızca bu turda alınanlar satılabilir
 function canSell(i){
   if(!shopStart) return false;
-  if(i<0) return player.armor>=50&&shopStart.armor<50;
+  if(i<0) return armorPaid()>0&&(i===-1)===(player.armor>=50);
   return curIn(slotOf(i))===i&&shopStart[slotOf(i)]!==i;
 }
-const slotRefund=i=>{ if(i<0) return 0; const c=curIn(slotOf(i)); return c!==null&&canSell(c)?weapons[c].price:0; };
+// bu turda zırha ödenen para (alımlar zırhı tam 25 ya da 50 yapar)
+const armorPaid=()=>shopStart&&player.armor>shopStart.armor?(player.armor>=50?ARMOR:ARMOR/2):0;
+const slotRefund=i=>{ if(i<0) return armorPaid(); const c=curIn(slotOf(i)); return c!==null&&canSell(c)?weapons[c].price:0; };
 function sell(i){
   if(phase!=='buy'||!canSell(i)) return;
-  if(!cheats.para) credits+=i<0?ARMOR:weapons[i].price;
+  if(!cheats.para) credits+=i<0?armorPaid():weapons[i].price;
   if(i<0) player.armor=shopStart.armor;
-  else { const slot=slotOf(i); if(slot==='sidearm') sidearm=shopStart.sidearm; else primary=shopStart.primary; switchWeapon(primary??sidearm); }
+  else { const slot=slotOf(i); if(slot==='sidearm') sidearm=shopStart.sidearm??2; else primary=shopStart.primary; switchWeapon(primary??sidearm??KNIFE); }
   sfx.beep(440); renderBuy();
 }
 function sellNade(k){
@@ -3516,6 +3538,7 @@ function buyKey(e){
   if(e.repeat) return;
   if(e.code==='Escape'){ if(pickCat){ pickCat=0; renderBuy(); } else setBuy(false); return; }
   if(e.code==='KeyZ'){ if(player.armor<50) buy(-1,ARMOR); return; }
+  if(e.code==='KeyX'){ if(player.armor<25) buy(-2,ARMOR/2); return; }
   const n=+(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)||[])[1];
   if(!n) return;
   const nk=Object.keys(NADES).find(k=>NADES[k].key===n);
@@ -4102,6 +4125,11 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('mousedown',e=>{
   if(MOBILE||win) return;
   if(buyOpen){
+    if(e.button===1){
+      e.preventDefault();
+      const el=(locked()?document.elementFromPoint(vx,vy):e.target)?.closest('#buy button'); el?.onwant?.();
+      return;
+    }
     if(locked()&&(e.button===0||e.button===2)){ const el=document.elementFromPoint(vx,vy)?.closest('#buy button'); if(e.button===0) el?.click(); else if(el&&!el.disabled) el.oncontextmenu?.(); vHover=null; if(buyOpen) moveCursor(0,0); }
     return;
   }
@@ -4497,6 +4525,57 @@ function handsOf(id){
   const e=ents.get(id);
   return e&&[e.x,e.y,e.z,e.yaw].every(Number.isFinite)?handsAt(e.x,e.y,e.z,e.yaw):null;
 }
+/* ---- Takımdan silah isteme ---- */
+const wants=new Map(); // oyuncu id -> istediği silah
+let giftCost=0;
+const rebuy=()=>{ if(buyOpen) renderBuy(); };
+myWant=()=>wants.get(myId)??null;
+wantList=()=>[...wants].filter(([id])=>id!==myId&&ents.get(id)?.team===me()?.team).map(([id,w])=>({id,w,name:ents.get(id).name}));
+requestGun=w=>{ if(online&&!dead&&phase==='buy') send({t:'req',w:wants.get(myId)===w?-1:w}); else if(!online) tip('Silah istemek için çevrimiçi maç gerekir'); };
+// istediği türde silahı kendisi alan oyuncunun isteği düşer
+onBought=i=>{ const w=wants.get(myId); if(online&&w!==undefined&&slotOf(w)===slotOf(i)) send({t:'req',w:-1}); };
+giveGun=id=>{
+  const w=wants.get(id);
+  if(w===undefined||pending||dead||phase!=='buy'||credits<weapons[w].price) return;
+  giftCost=weapons[w].price; credits-=giftCost; pending={until:performance.now()+2000};
+  send({t:'gift',to:id,w}); rebuy();
+};
+// kurucu: parası yeten en zengin takım botu alır; oyunculara öncelik için kısa bir bekleme
+function botGive(to){
+  setTimeout(()=>{
+    const w=wants.get(to), team=ents.get(to)?.team;
+    if(w===undefined||netPhase!=='buy'||!isHost()) return;
+    const b=[...ents.values()].filter(o=>o.bot&&o.team===team&&o.hp>0&&botEco(o).credits>=weapons[w].price).sort((x,y)=>botEco(y).credits-botEco(x).credits)[0];
+    if(b) send({t:'gift',id:b.id,to,w});
+  },1500);
+}
+function onReq(m){
+  const e=ents.get(m.id), w=weapons[m.w];
+  if(!e) return;
+  if(!w||w.melee) wants.delete(m.id);
+  else{
+    wants.set(m.id,m.w);
+    if(m.id!==myId&&e.team===me().team){ say(e.name+' silah istiyor: '+w.name+' ('+w.price+' ¤)'); tip(e.name+' '+w.name+' istiyor — B'); }
+    if(isHost()) botGive(m.id);
+  }
+  rebuy();
+}
+function onGift(m){
+  const w=weapons[m.w], from=ents.get(m.from);
+  if(!w) return;
+  wants.delete(m.to);
+  if(m.from===myId){ pending=null; giftCost=0; sfx.beep(660); }
+  else if(from?.bot&&isHost()){ const eco=botEco(from); eco.credits=Math.max(0,eco.credits-w.price); }
+  if(m.to===myId&&!dead){
+    const slot=slotOf(m.w), old=curIn(slot);
+    if(old!==null&&canSell(old)) credits+=weapons[old].price; // bu turda aldığım iade edilir
+    else dropUnsellable(slot,m.w);
+    setSlot(w.side,m.w); w.mag=w.size; w.res=w.maxRes; switchWeapon(m.w); sfx.beep(880);
+    tip((from?.name??'Takım arkadaşı')+' sana '+w.name+' aldı');
+  }
+  rebuy();
+}
+
 /* ---- Gelen mesajlar ---- */
 function onNet(m){
   // botların silah alma sonucu, kurucu henüz oyuna girmemiş olsa da işlenir
@@ -4544,6 +4623,9 @@ function onNet(m){
     if(m.by===myId&&!dead){ pending=null; releaseGun(m.d.w); } // hayattayken gelen: G ile bırakma onayı
   }
   else if(m.t==='drop_fail') pending=null;
+  else if(m.t==='req') onReq(m);
+  else if(m.t==='gift') onGift(m);
+  else if(m.t==='gift_fail'){ if(!m.id){ credits+=giftCost; giftCost=0; pending=null; rebuy(); } }
   else if(m.t==='drops'){
     m.drops.forEach(d=>addDrop(d));
     if(m.score){ round=m.round; setScore(m.score); banner('SONRAKİ TURU BEKLE',4); }
@@ -4619,7 +4701,7 @@ const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw
 function resetMatchState(){
   hideWin();
   for(const k in cheats) if(cheats[k]) toggle(k);
-  setBuy(false,false); setBarriers(false); clearNades(); clearDrops(); resetStats();
+  setBuy(false,false); setBarriers(false); clearNades(); clearDrops(); resetStats(); wants.clear(); giftCost=0;
   // skor ve tur
   roundResult=null; kda={}; round=1; myScore=foeScore=0; phase='over'; phaseT=0; buyEnds=0; lastCount=0;
   intel[1]=intel[2]=null; lastBy=0; lastKill=null; boardSig='';
@@ -4651,7 +4733,7 @@ function setScore(score){ myScore=score[me().team]; foeScore=score[3-me().team];
 
 function onBuyPhase(m){
   const wasOver=netPhase==='over'||netPhase==='wait';
-  netStatus(''); mid=m.mid; result=null; cfg={map:'arena',...m.settings}; loadMap(cfg.map); netPhase='buy'; playing=true; kda=m.stats||{}; roundResult=null;
+  netStatus(''); wants.clear(); giftCost=0; mid=m.mid; result=null; cfg={map:'arena',...m.settings}; loadMap(cfg.map); netPhase='buy'; playing=true; kda=m.stats||{}; roundResult=null;
   intel[1]=intel[2]=null; planShift={1:Math.random()*9|0,2:Math.random()*9|0};
   for(const e of ents.values()){
     e.alive=m.alive.includes(e.id); e.hp=e.alive?cfg.hp:0; e.live=false; e.fresh=true; e.path=[]; e.plan=null; e.wait=0; e.fails=0; e.lastSeen=0; e.blind=0;
@@ -4675,7 +4757,7 @@ function onBuyPhase(m){
   tip(''); roundResult=null; msgT=0;
 }
 function onRoundStart(m){
-  netPhase='live';
+  netPhase='live'; wants.clear();
   if(!online) return;
   round=m.round; setScore(m.score); setBuy(false); clearNades();
   phase='fight'; phaseT=0; setBarriers(false);
@@ -5326,7 +5408,8 @@ if(MOBILE){
     const w=weapons[cur];
     $('tW1').hidden=primary===null;
     if(primary!==null) label('tW1',weapons[primary].name);
-    label('tW2',weapons[sidearm].name);
+    $('tW2').hidden=sidearm===null;
+    if(sidearm!==null) label('tW2',weapons[sidearm].name);
     for(const [id,i] of [['tW1',primary],['tW2',sidearm],['tW3',KNIFE]]) $(id).classList.toggle('on',cur===i);
     const take=$('take').textContent.replace('F — ','');
     $('tTake').hidden=!take; label('tTake',take);
