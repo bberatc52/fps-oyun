@@ -1298,8 +1298,8 @@ function buildUcurum(){
     cube(3,h+14,3,matRuin,x,h/2-7,z,x*.3); cube(3.6,.5,3.6,matHull,x,h-2,z,x*.3); cube(3.1,.2,3.1,cyan,x,h-4,z,x*.3);
     rock(x,-14,z,7,12,7);
   }
-  const floaters=Array.from({length:34},(_,i)=>{
-    const a=i/34*Math.PI*2+rand(-.1,.1), r=rand(62,90), g=new THREE.Group(), k=rand(1.5,6);
+  const floaters=Array.from({length:18},(_,i)=>{
+    const a=i/18*Math.PI*2+rand(-.1,.1), r=rand(62,90), g=new THREE.Group(), k=rand(1.5,6);
     const top=new THREE.Mesh(new THREE.DodecahedronGeometry(k*.6,0),matRock); top.scale.y=.45;
     const tail=new THREE.Mesh(new THREE.ConeGeometry(k*.5,k*1.5,6),matRock); tail.rotation.x=Math.PI; tail.position.y=-k*.8;
     g.add(top,tail);
@@ -1352,17 +1352,17 @@ function buildUcurum(){
     for(let i=0;i<60;i++){ const x=rand(0,256), y=rand(0,256), r=rand(18,48);
       for(const dx of [-256,0,256]) for(const dy of [-256,0,256]){ const q=g.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r); q.addColorStop(0,'rgba(255,255,255,.35)'); q.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=q; g.fillRect(0,0,256,256); } }
     return c; })();
-  const clouds=[[-16,0x9fc4d0,.32,3,.006],[-30,0x5f8494,.55,2,-.004],[-52,0x24404f,.9,1.5,.002]].map(([y,color,opacity,rep,speed])=>{
+  const clouds=[[-16,0x9fc4d0,.42,3,.006],[-52,0x24404f,.9,1.5,.002]].map(([y,color,opacity,rep,speed])=>{
     const t=new THREE.CanvasTexture(cloudTex); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep,rep);
     const o=new THREE.Mesh(new THREE.PlaneGeometry(240,240),new THREE.MeshBasicMaterial({map:t,color,transparent:true,opacity,depthWrite:false}));
     o.rotation.x=-Math.PI/2; o.position.y=y; stage.add(o); return {t,speed};
   });
-  const seeds=Array.from({length:260},()=>[rand(-34,34),rand(0,30),rand(-34,34)]), motes=new Float32Array(seeds.length*3);
+  const seeds=Array.from({length:140},()=>[rand(-34,34),rand(0,30),rand(-34,34)]), motes=new Float32Array(seeds.length*3);
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(motes,3));
   const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:0x8ffff0,size:.09,transparent:true,opacity:.75,depthWrite:false}));
   pts.frustumCulled=false; stage.add(pts);
   // kamerayı izleyen ince yağmur
-  const drops3=new Float32Array(500*6), fall=Array.from({length:500},()=>[rand(-18,18),rand(0,16),rand(-18,18)]);
+  const drops3=new Float32Array(280*6), fall=Array.from({length:280},()=>[rand(-18,18),rand(0,16),rand(-18,18)]);
   const rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.BufferAttribute(drops3,3));
   const rain=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0xa9d4ff,transparent:true,opacity:.28,depthWrite:false}));
   rain.frustumCulled=false; stage.add(rain);
