@@ -248,6 +248,7 @@
   @media(orientation:portrait){html.mobile #rotate{display:flex}}
   /* İzleyici modu: izlenen oyuncunun HUD'u görünür, yalnızca kendimize ait uyarılar gizlenir */
   body.spectating :is(#hit,#dir,#tip,#take,#range){visibility:hidden!important}
+  body.spectating #hud{z-index:1}
   body.spectating #touch>:not(#tPause,#tLobby,#tSys),body.spectating #tSys>:not(#tPause,#tLobby){display:none!important}
 </style>
 </head>
@@ -3057,6 +3058,16 @@ let shopStart=null;
 // takımdan silah isteme: çevrimiçi blok bunları doldurur, bot maçında takım arkadaşı yoktur
 let requestGun=()=>tip('Silah istemek için takım arkadaşı gerekir (çevrimiçi maç)');
 let giveGun=()=>{}, wantList=()=>[], myWant=()=>null, onBought=()=>{};
+// hediye silahlar: satılırsa para alan kişiye döner; elden çıkınca kayıt silinir
+let gifted={}, sendRefund=()=>{};
+const isGift=i=>i>=0&&gifted[slotOf(i)]?.w===i&&curIn(slotOf(i))===i;
+function returnGift(slot){
+  const g=gifted[slot];
+  if(!g) return;
+  delete gifted[slot];
+  if(shopStart) shopStart[slot]=g.back;
+  sendRefund(g);
+}
 /* ===================== BOMBALAR ===================== */
 const NADES={he:{name:'EL BOMBASI',price:300,max:1,fuse:2.2,col:0x3f5a2e,key:7},
   smoke:{name:'SİS BOMBASI',price:300,max:1,fuse:1.8,col:0x8a9296,key:8},
@@ -3247,7 +3258,7 @@ function clearDrops(){ for(const id of [...drops.keys()]) removeDrop(id); pendin
 function placeDrop(g,from){ if(netOn()) gunSend({t:'drop',gun:g}); else addDrop({...g,id:++dropSeq},true,from); }
 const canHandle=()=>state==='play'&&player.hp>0&&!buyOpen&&!nadeAct&&!pending&&!netLocked();
 // elle değiştirilen silah satılıp para iadesi alınamaz
-function setSlot(side,i){ if(side) sidearm=i; else primary=i; if(shopStart) shopStart[side?'sidearm':'primary']=i; }
+function setSlot(side,i){ delete gifted[side?'sidearm':'primary']; if(side) sidearm=i; else primary=i; if(shopStart) shopStart[side?'sidearm':'primary']=i; }
 function dropCurrent(){
   const i=cur, now=performance.now();
   if(!canHandle()||now<dropCd||(i!==primary&&i!==sidearm)) return;
@@ -3501,7 +3512,7 @@ function buy(i,c){
   if(!cheats.para&&credits+back<c) return;
   if(!cheats.para) credits+=back-c;
   if(i<0) player.armor=i===-2?25:50;
-  else { const w=weapons[i]; dropUnsellable(slotOf(i),i); if(w.side) sidearm=i; else primary=i; w.mag=w.size; w.res=w.maxRes; switchWeapon(i); }
+  else { const w=weapons[i]; dropUnsellable(slotOf(i),i); returnGift(slotOf(i)); if(w.side) sidearm=i; else primary=i; w.mag=w.size; w.res=w.maxRes; switchWeapon(i); }
   if(i>=0) onBought(i);
   sfx.beep(880); renderBuy();
 }
@@ -3518,15 +3529,23 @@ const slotOf=i=>weapons[i].side?'sidearm':'primary';
 const curIn=slot=>slot==='sidearm'?sidearm:primary;
 // yalnızca bu turda alınanlar satılabilir
 function canSell(i){
+  if(isGift(i)) return true;
   if(!shopStart) return false;
   if(i<0) return armorPaid()>0&&(i===-1)===(player.armor>=50);
   return curIn(slotOf(i))===i&&shopStart[slotOf(i)]!==i;
 }
 // bu turda zırha ödenen para (alımlar zırhı tam 25 ya da 50 yapar)
 const armorPaid=()=>shopStart&&player.armor>shopStart.armor?(player.armor>=50?ARMOR:ARMOR/2):0;
-const slotRefund=i=>{ if(i<0) return armorPaid(); const c=curIn(slotOf(i)); return c!==null&&canSell(c)?weapons[c].price:0; };
+const slotRefund=i=>{ if(i<0) return armorPaid(); const c=curIn(slotOf(i)); return c!==null&&!isGift(c)&&canSell(c)?weapons[c].price:0; }; // hediyenin parası bana dönmez
 function sell(i){
-  if(phase!=='buy'||!canSell(i)) return;
+  if(phase!=='buy'||pending||!canSell(i)) return;
+  if(isGift(i)){
+    const slot=slotOf(i);
+    returnGift(slot);
+    const back=shopStart?.[slot]??(slot==='sidearm'?2:null);
+    if(slot==='sidearm') sidearm=back; else primary=back;
+    switchWeapon(primary??sidearm??KNIFE); sfx.beep(440); renderBuy(); return;
+  }
   if(!cheats.para) credits+=i<0?armorPaid():weapons[i].price;
   if(i<0) player.armor=shopStart.armor;
   else { const slot=slotOf(i); if(slot==='sidearm') sidearm=shopStart.sidearm??2; else primary=shopStart.primary; switchWeapon(primary??sidearm??KNIFE); }
@@ -4550,6 +4569,14 @@ function onReq(m){
   }
   rebuy();
 }
+sendRefund=g=>send({t:'refund',to:g.from,w:g.w});
+function onRefund(m){
+  const w=weapons[m.w], giver=ents.get(m.from);
+  if(!w) return;
+  if(m.from===myId){ credits+=w.price; tip((ents.get(m.by)?.name??'Takım arkadaşı')+' '+w.name+' sattı — +'+w.price+' ¤'); sfx.beep(440); }
+  else if(giver?.bot&&isHost()) botEco(giver).credits+=w.price;
+  rebuy();
+}
 function onGift(m){
   const w=weapons[m.w], from=ents.get(m.from);
   if(!w) return;
@@ -4558,9 +4585,11 @@ function onGift(m){
   else if(from?.bot&&isHost()){ const eco=botEco(from); eco.credits=Math.max(0,eco.credits-w.price); }
   if(m.to===myId&&!dead){
     const slot=slotOf(m.w), old=curIn(slot);
-    if(old!==null&&canSell(old)) credits+=weapons[old].price; // bu turda aldığım iade edilir
+    if(gifted[slot]) returnGift(slot);
+    else if(old!==null&&canSell(old)) credits+=weapons[old].price; // bu turda aldığım iade edilir
     else dropUnsellable(slot,m.w);
-    setSlot(w.side,m.w); w.mag=w.size; w.res=w.maxRes; switchWeapon(m.w); sfx.beep(880);
+    const back=shopStart?shopStart[slot]:null;
+    setSlot(w.side,m.w); gifted[slot]={w:m.w,from:m.from,back}; w.mag=w.size; w.res=w.maxRes; switchWeapon(m.w); sfx.beep(880);
     tip((from?.name??'Takım arkadaşı')+' sana '+w.name+' aldı');
   }
   rebuy();
@@ -4615,6 +4644,7 @@ function onNet(m){
   else if(m.t==='drop_fail') pending=null;
   else if(m.t==='req') onReq(m);
   else if(m.t==='gift') onGift(m);
+  else if(m.t==='refund') onRefund(m);
   else if(m.t==='gift_fail'){ if(!m.id){ credits+=giftCost; giftCost=0; pending=null; rebuy(); } }
   else if(m.t==='drops'){
     m.drops.forEach(d=>addDrop(d));
@@ -4691,7 +4721,7 @@ const myState=t=>({t,x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw
 function resetMatchState(){
   hideWin();
   for(const k in cheats) if(cheats[k]) toggle(k);
-  setBuy(false,false); setBarriers(false); clearNades(); clearDrops(); resetStats(); wants.clear(); giftCost=0;
+  setBuy(false,false); setBarriers(false); clearNades(); clearDrops(); resetStats(); wants.clear(); giftCost=0; gifted={};
   // skor ve tur
   roundResult=null; kda={}; round=1; myScore=foeScore=0; phase='over'; phaseT=0; buyEnds=0; lastCount=0;
   intel[1]=intel[2]=null; lastBy=0; lastKill=null; boardSig='';
@@ -4723,7 +4753,7 @@ function setScore(score){ myScore=score[me().team]; foeScore=score[3-me().team];
 
 function onBuyPhase(m){
   const wasOver=netPhase==='over'||netPhase==='wait';
-  netStatus(''); wants.clear(); giftCost=0; mid=m.mid; result=null; cfg={map:'arena',...m.settings}; loadMap(cfg.map); netPhase='buy'; playing=true; kda=m.stats||{}; roundResult=null;
+  netStatus(''); wants.clear(); giftCost=0; gifted={}; mid=m.mid; result=null; cfg={map:'arena',...m.settings}; loadMap(cfg.map); netPhase='buy'; playing=true; kda=m.stats||{}; roundResult=null;
   intel[1]=intel[2]=null; planShift={1:Math.random()*9|0,2:Math.random()*9|0};
   for(const e of ents.values()){
     e.alive=m.alive.includes(e.id); e.hp=e.alive?cfg.hp:0; e.live=false; e.fresh=true; e.path=[]; e.plan=null; e.wait=0; e.fails=0; e.lastSeen=0; e.blind=0;
@@ -4747,7 +4777,7 @@ function onBuyPhase(m){
   tip(''); roundResult=null; msgT=0;
 }
 function onRoundStart(m){
-  netPhase='live'; wants.clear();
+  netPhase='live'; wants.clear(); gifted={};
   if(!online) return;
   round=m.round; setScore(m.score); setBuy(false); clearNades();
   phase='fight'; phaseT=0; setBarriers(false);
