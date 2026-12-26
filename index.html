@@ -2124,19 +2124,17 @@ function pool(n,geo,color){
   let i=0;
   return { list, next(life){ const e=list[i++%n]; e.t=life; e.m.visible=true; return e; } };
 }
-// Gelişmiş mermi izi (tracer): ışıltılı, parlak çekirdek + dış hale
-const tracerGlowTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=32; const g=c.getContext('2d');
-  const r=g.createRadialGradient(16,16,0,16,16,16);
-  r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(.2,'rgba(255,220,120,.9)'); r.addColorStop(.5,'rgba(255,180,60,.4)'); r.addColorStop(1,'rgba(255,100,20,0)');
-  g.fillStyle=r; g.fillRect(0,0,32,32); return new THREE.CanvasTexture(c); })();
-const tracerMat=new THREE.MeshBasicMaterial({map:tracerGlowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
-const tracers=pool(32,new THREE.PlaneGeometry(.06,.06),0xffffff);
+// mermi izi: dokusuz düz renk; doku kutunun her yüzünde ayrı şerit (çift çizgi) çizerdi
+const tracerMat=new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+// kutu +Z boyunca uzar (lookAt +Z'yi hedefe çevirir), her açıdan çizgi görünür
+const tracers=pool(32,new THREE.BoxGeometry(1,1,1),0xffffff);
+for(const e of tracers.list) e.m.material=tracerMat.clone(); // renk ve solma her iz için ayrı
 function tracer(a,b,color){
   if(!settings.tracer) return;
   const e=tracers.next(.08), len=a.distanceTo(b);
-  e.m.material=tracerMat; e.m.material.color.set(color);
+  e.m.material.color.set(color); e.m.material.opacity=1;
   e.m.position.copy(a).lerp(b,.5); e.m.lookAt(b);
-  e.m.scale.set(.06*len,.06,1);
+  e.m.scale.set(.018,.018,len);
 }
 const sparks=pool(32,new THREE.BoxGeometry(.09,.09,.09),0xffb040);
 const sparkSizes=[.06,.09,.12,.15];
@@ -2210,7 +2208,7 @@ function barrierHit(p,d){
 const aim=V3();
 function updateEffects(dt){
   for(const p of [tracers,sparks]) for(const e of p.list) if(e.m.visible){
-    if((e.t-=dt)<=0||e.m.position.distanceTo(camera.position)>55) e.m.visible=false;
+    if((e.t-=dt)<=0||(p!==tracers&&e.m.position.distanceTo(camera.position)>55)) e.m.visible=false; // uzun izin ortası uzakta olsa da ucu yakın olabilir
     else if(p===tracers){ // tracer glow fade
       const f=Math.min(1,e.t/.06);
       e.m.material.opacity=f; e.m.material.transparent=true;
@@ -4647,6 +4645,7 @@ function onNet(m){
   else if(m.t==='refund') onRefund(m);
   else if(m.t==='gift_fail'){ if(!m.id){ credits+=giftCost; giftCost=0; pending=null; rebuy(); } }
   else if(m.t==='drops'){
+    roundEnds=m.left?performance.now()+m.left*1000:0;
     m.drops.forEach(d=>addDrop(d));
     if(m.score){ round=m.round; setScore(m.score); banner('SONRAKİ TURU BEKLE',4); }
   }
@@ -4756,7 +4755,7 @@ function onBuyPhase(m){
   netStatus(''); wants.clear(); giftCost=0; gifted={}; mid=m.mid; result=null; cfg={map:'arena',...m.settings}; loadMap(cfg.map); netPhase='buy'; playing=true; kda=m.stats||{}; roundResult=null;
   intel[1]=intel[2]=null; planShift={1:Math.random()*9|0,2:Math.random()*9|0};
   for(const e of ents.values()){
-    e.alive=m.alive.includes(e.id); e.hp=e.alive?cfg.hp:0; e.live=false; e.fresh=true; e.path=[]; e.plan=null; e.wait=0; e.fails=0; e.lastSeen=0; e.blind=0;
+    e.alive=m.alive.includes(e.id); e.hp=e.alive?cfg.hp:0; e.live=false; e.fresh=true; e.path=[]; e.plan=null; e.wait=0; e.fails=0; e.lastSeen=0; e.blind=0; e.seen=0; e.alert=0;
     if(e.bot&&isHost()){
       const p=spawnPoint(e), eco=botEco(e); Object.assign(e,{x:p.x,y:p.y,z:p.z,yaw:e.team===1?0:Math.PI,pitch:0,live:true,cool:1});
       // oyuna sonradan giren kurucuya aynı tur yeniden gönderilebilir: iki kez alışveriş yapılmaz
@@ -4776,7 +4775,9 @@ function onBuyPhase(m){
   shopStart={credits,primary,sidearm,armor:player.armor,inv:{...inv}};
   tip(''); roundResult=null; msgT=0;
 }
+let roundEnds=0; // tur süresinin bittiği an (performance.now)
 function onRoundStart(m){
+  roundEnds=performance.now()+(m.duration||0)*1000;
   netPhase='live'; wants.clear(); gifted={};
   if(!online) return;
   round=m.round; setScore(m.score); setBuy(false); clearNades();
@@ -4787,19 +4788,20 @@ function onRoundStart(m){
   $('timer').textContent=''; banner(dead?'SONRAKİ TURU BEKLE':'SAVAŞ!',.8); sfx.beep(1040);
 }
 function onRoundEnd(m){
-  netPhase='end';
+  netPhase='end'; roundEnds=0; $('timer').textContent='';
   // kurucu henüz oyuna girmemiş olsa da botların parası işlenir
   if(isHost()) for(const b of ents.values()) if(b.bot){
-    const eco=botEco(b); eco.credits=reward(eco.credits,m.winner===b.team);
+    const eco=botEco(b); eco.credits=reward(eco.credits,m.winner===b.team); // berabere: iki takım da kaybetmiş sayılır
   }
   if(!online) return;
   const won=m.winner===me().team;
   setScore(m.score); phase='over'; firing=aiming=alt=false; holding=false;
   credits=reward(credits,won); say('+'+payout(won)+' kredi');
-  roundResult=won?'TURU KAZANDIN':'TURU KAYBETTİN';
+  roundResult=!m.winner?'BERABERE':won?'TURU KAZANDIN':'TURU KAYBETTİN';
   won?sfx.win():sfx.lose();
 }
 function onMatchEnd(m){
+  roundEnds=0;
   const again=netPhase==='over'; // girişte yeniden gönderilen sonuç
   mid=m.mid; result=m.result; netPhase='over'; playing=true;
   kda=Object.fromEntries(result.players.map(p=>[p.id,p]));
@@ -4951,27 +4953,35 @@ function botStep(b,dt){
   // oda kuruculuğu yeni devralındıysa alanlar henüz boş olabilir
   b.liveT=(b.liveT||0)+dt; b.path??=[]; b.cool??=1; b.fails??=0; b.plan??=makePlan(b);
   b.aimT=Math.max(0,(b.aimT||0)-dt);
-  if(b.blind>0){ b.aimT=0; b.blind-=dt; b.cool=Math.max(b.cool,.45); return; }
+  if(b.blind>0){ b.seen=0; b.aimT=0; b.blind-=dt; b.cool=Math.max(b.cool,.45); return; }
   const skill=DIFF[cfg.diff]||DIFF.normal, eye=V3(b.x,b.y+1.6,b.z), w=weapons[botGun(b)];
   b.ammo??=w.size;
   if(b.reloadT>0){ b.reloadT-=dt; if(b.reloadT<=0) b.ammo=w.size; }
-  let seen=null, near=45;
+  let seen=null, near=Infinity;
   for(const o of ents.values()){
     if(o.team===b.team||!upright(o)) continue;
     const at=headOf(o), d=eye.distanceTo(at);
+    // yalnızca görüş mesafesinde ve baktığı yöndeki açı içinde (bot maçındaki inView ile aynı kural)
+    const off=Math.atan2(b.x-at.x,b.z-at.z)-(b.yaw||0);
+    if(d>skill.view||Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))>skill.fov*Math.PI/180) continue;
     if(d<near&&canSee(eye,at)&&!smoked(eye,at)){ near=d; seen={o,at}; }
   }
   spread(b,dt);
+  // tepki birikimi: görünce hemen dolmaz, görüş kesilince söner
+  b.seen=seen?Math.min((b.seen||0)+dt,skill.react+.05):Math.max(0,(b.seen||0)-dt*1.5);
+  b.alert=Math.max(0,(b.alert||0)-dt);
+  // hedefe zorluğa bağlı hızla döner; kalan açı hatasını döndürür
+  const turn=(x,z)=>{ const want=Math.atan2(b.x-x,b.z-z), d=Math.atan2(Math.sin(want-(b.yaw||0)),Math.cos(want-(b.yaw||0))), k=Math.min(1,dt*skill.track); b.yaw=(b.yaw||0)+d*k; return Math.abs(d*(1-k)); };
   if(seen){
     intel[b.team]={x:seen.at.x,y:seen.at.y-1.6,z:seen.at.z,time:performance.now()};
-    b.yaw=Math.atan2(b.x-seen.at.x,b.z-seen.at.z); b.cool-=dt;
+    const miss=turn(seen.at.x,seen.at.z); b.cool-=dt; b.alert=0;
     b.pitch=Math.atan2(seen.at.y-eye.y,near); // ilk atıştan önce de hedefe baksın
     if(w.scope||(w.pellets===1&&near>12)) b.aimT=.6; // görüş kısa süre kesilince dürbün hemen kapanmaz
-    if(b.cool<=0&&!(b.reloadT>0)){
+    if(b.seen>skill.react&&miss<.2&&b.cool<=0&&!(b.reloadT>0)){
       // atış temposu, seri, saçma ve şarjör bot maçındaki gibi silaha bağlıdır
       if(!(b.burst>0)) b.burst=w.auto?3+(Math.random()*4|0):1;
       let dmg=0, head=false;
-      for(let n=0;n<w.pellets;n++) if(Math.random()<clamp(.7-near/70,.12,.65)){
+      for(let n=0;n<w.pellets;n++) if(Math.random()<clamp((.7-near/70)*DIFF.normal.err/skill.err,.07,.85)){
         const h=Math.random()<.15; head||=h; dmg+=w.dmg*skill.dmgK*(h?HEAD_MULT.bot:1)*dmgAt(w,near);
       }
       const hit=dmg>0;
@@ -4991,15 +5001,16 @@ function botStep(b,dt){
     if(!botMove(b,Math.cos(b.yaw)*s,-Math.sin(b.yaw)*s)) b.strafe*=-1;
     b.path=[]; return;
   }
-  b.cool=Math.max(b.cool,.45); b.pitch=0; // görünce hemen ateş etmez
+  b.cool=Math.max(b.cool,0); b.pitch=0;
   botNade(b);
   if(b.lastSeen){ // vurulduysa saldırganın yerine yönelir
     const a=ents.get(b.lastSeen); b.lastSeen=0;
-    if(a){ const at=headOf(a); b.plan.unshift({c:nearestOpen(at.x,at.z),wait:0}); b.path=[]; b.wait=0; }
+    if(a){ const at=headOf(a); b.alert=1.5; b.ax=at.x; b.az=at.z; b.plan.unshift({c:nearestOpen(at.x,at.z),wait:0}); b.path=[]; b.wait=0; }
   }
+  if(b.alert>0) turn(b.ax,b.az); // vurulunca anında değil, dönerek saldırgana bakar
   if(botLoot(b,dt)){ b.path=[]; return; }
   if(b.wait>0){ // noktada bekleyip çevreyi kolaçan eder
-    b.wait-=dt; b.yaw=(b.team===1?0:Math.PI)+Math.sin(b.wait*1.8+b.id)*1.3; return;
+    b.wait-=dt; if(!(b.alert>0)) b.yaw=(b.team===1?0:Math.PI)+Math.sin(b.wait*1.8+b.id)*1.3; return;
   }
   if(!b.plan.length) b.plan.push(huntPoint(b));
   const goal=b.plan[0];
@@ -5009,7 +5020,7 @@ function botStep(b,dt){
   const dx=cellX(c)-b.x, dz=cellZ(c)-b.z, d=Math.hypot(dx,dz);
   if(d<.3||(b.path.length===1&&d<1)){ b.path.shift(); if(!b.path.length){ b.wait=goal.wait; b.plan.shift(); } return; }
   const s=Math.min(d,skill.speed*dt);
-  botMove(b,dx/d*s,dz/d*s); b.yaw=Math.atan2(-dx,-dz);
+  botMove(b,dx/d*s,dz/d*s); if(!(b.alert>0)) b.yaw=Math.atan2(-dx,-dz);
   b.stuckT+=dt;
   if(b.stuckT>1){ // takıldıysa yolu yeniden hesapla, yine olmazsa noktadan vazgeç
     if(Math.hypot(b.x-b.from.x,b.z-b.from.z)<.6){ b.path=[]; if(++b.fails>2){ b.plan.shift(); b.fails=0; } }
@@ -5019,18 +5030,33 @@ function botStep(b,dt){
 }
 
 /* 20 Hz durum gönderimi ve bot simülasyonu */
-setInterval(()=>{
+// Arka plandaki sekmede setInterval ~1 sn'ye yavaşlatılır; saat bu yüzden bir Worker'dan gelir
+let tickLast=performance.now(), tickAcc=0;
+function netTick(){
+  const now=performance.now();
+  tickAcc=Math.min(1,tickAcc+(now-tickLast)/1000); tickLast=now; // geç kalan tik telafi edilir (en çok 1 sn)
+  const steps=Math.floor(tickAcc/.05+.2); if(!steps) return;
+  tickAcc-=steps*.05;
   if(online) send(myState('state'));
   if(!isHost()||!playing) return;
+  // sekme gizliyken çizim döngüsü durur: botları etkileyen bomba ve sis burada ilerletilir
+  if(document.hidden) for(let n=0;n<steps;n++) updateNades(.05);
   for(const b of ents.values()){
     if(!b.bot||!b.live) continue;
-    if(netPhase==='live'&&b.alive&&b.hp>0) botStep(b,.05);
-    else if(netPhase==='end'&&b.alive&&b.hp>0) botLoot(b,.05);
+    for(let n=0;n<steps;n++){
+      if(netPhase==='live'&&b.alive&&b.hp>0) botStep(b,.05);
+      else if(netPhase==='end'&&b.alive&&b.hp>0) botLoot(b,.05);
+    }
     const i=botGun(b);
     b.w=i; b.c=0; b.a=netPhase==='live'&&b.hp>0&&b.aimT>0&&!(b.reloadT>0)&&!weapons[i].melee; b.r=b.reloadT>0?1-b.reloadT/weapons[i].reload:0; b.n=b.ammo??weapons[i].size;
     send({t:'state',id:b.id,x:b.x,y:b.y,z:b.z,yaw:b.yaw,pitch:b.pitch,hp:b.hp,w:i,a:b.a?1:0,r:b.r,n:b.n,eco:b.eco});
   }
-},50);
+}
+try{
+  const clock=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));
+  clock.onmessage=netTick;
+  clock.onerror=()=>{ clock.terminate(); setInterval(netTick,50); };
+}catch{ setInterval(netTick,50); }
 
 /* ---- İnterpolasyon ---- */
 function updateRemotes(dt){
@@ -5078,6 +5104,10 @@ tick=function(dt){
     setText($('timer'),'SATIN ALMA '+n+' sn · '+credits+' kredi');
     if(buyOpen) setText($('bTime'),'0:'+String(n).padStart(2,'0'));
     if(n>0&&n<=3&&n!==lastCount){ lastCount=n; sfx.beep(520); }
+  }
+  else if(roundEnds&&phase!=='over'){
+    const n=Math.max(0,Math.ceil((roundEnds-performance.now())/1000));
+    setText($('timer'),'SÜRE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));
   }
   if(!dead) updatePlayer(dt);
   updateRemotes(dt); updateCamera();
